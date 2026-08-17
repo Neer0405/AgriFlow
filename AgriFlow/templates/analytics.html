@@ -1,0 +1,754 @@
+{% extends 'base.html' %}
+{% load static %}
+
+
+{% block content %}
+<!-- BREADCRUMBS -->
+<nav style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:1rem;display:flex;align-items:center;gap:0.4rem;">
+  <a href="{% url 'dashboard' %}" style="color:var(--text-secondary);" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'" data-i18n="Dashboard">Dashboard</a>
+  <i class="fa-solid fa-chevron-right" style="font-size:0.6rem;color:var(--text-muted);"></i>
+  <span style="color:var(--primary);font-weight:600;" data-i18n="Analytics">Analytics</span>
+</nav>
+
+<!-- ─── CONTROL BAR ─────────────────────────────────────────────────────── -->
+<div class="chart-card" style="padding:1rem 1.25rem;margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
+  <div style="display:flex;align-items:center;gap:0.6rem;">
+    <i class="fa-solid fa-chart-mixed" style="color:var(--primary);font-size:1.1rem;"></i>
+    <span style="font-weight:700;font-size:1rem;color:var(--text-primary);" data-i18n="Market Analytics">Market Analytics</span>
+    <span class="badge badge-success" style="font-size:0.65rem;"><i class="fa-solid fa-circle" style="font-size:0.45rem;"></i> Live</span>
+  </div>
+
+  <div style="display:flex;gap:0.65rem;align-items:center;flex-wrap:wrap;">
+    <!-- Days selector -->
+    <div style="display:flex;flex-direction:column;gap:0.15rem;">
+      <label style="font-size:0.65rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.4px;" data-i18n="Period">Period</label>
+      <select id="periodSelect" class="chart-select" style="min-width:110px;">
+        <option value="7" data-i18n="7 Days">7 Days</option>
+        <option value="14" data-i18n="14 Days">14 Days</option>
+        <option value="30" selected data-i18n="30 Days">30 Days</option>
+        <option value="60" data-i18n="60 Days">60 Days</option>
+      </select>
+    </div>
+    <!-- Commodity -->
+    <div style="display:flex;flex-direction:column;gap:0.15rem;">
+      <label style="font-size:0.65rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.4px;" data-i18n="Commodity">Commodity</label>
+      <select id="analyticCommodity" class="chart-select" style="min-width:160px;">
+        <option value="" data-i18n="All Commodities">All Commodities</option>
+        {% for c in commodities %}
+          <option value="{{ c.name }}" data-translate>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <!-- Market -->
+    <div style="display:flex;flex-direction:column;gap:0.15rem;">
+      <label style="font-size:0.65rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.4px;" data-i18n="Market">Market</label>
+      <select id="analyticMarket" class="chart-select" style="min-width:160px;">
+        <option value="" data-i18n="All Markets">All Markets</option>
+        {% for m in markets %}
+          <option value="{{ m.name }}" data-translate>{{ m.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button id="analyticsRefreshBtn" class="btn-primary" style="padding:0.5rem 1rem;margin-top:1rem;font-size:0.82rem;">
+      <i class="fa-solid fa-rotate"></i> <span data-i18n="Refresh">Refresh</span>
+    </button>
+  </div>
+</div>
+
+<!-- ─── LOADING OVERLAY ───────────────────────────────────────────────────── -->
+<div id="analyticsLoader" style="display:none;text-align:center;padding:3rem;color:var(--text-muted);">
+  <i class="fa-solid fa-spinner fa-spin" style="font-size:2rem;color:var(--primary);margin-bottom:0.75rem;display:block;"></i>
+  <span style="font-size:0.9rem;" data-i18n="Loading analytics data…">Loading analytics data…</span>
+</div>
+
+<!-- ─── MAIN CONTENT (hidden until loaded) ───────────────────────────────── -->
+<div id="analyticsContent" style="display:none;">
+
+  <!-- ── ROW 1: 6 Summary Stat Cards ────────────────────────────────────── -->
+  <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:0.75rem;margin-bottom:1rem;">
+    <div class="insight-card" style="border-top:3px solid var(--primary);">
+      <span class="insight-title" id="statLabelHigh" data-i18n="Period High">Period High</span>
+      <span class="insight-value" style="color:var(--primary);" id="statHigh">—</span>
+      <span class="insight-label" data-i18n="Modal price peak">Modal price peak</span>
+    </div>
+    <div class="insight-card" style="border-top:3px solid var(--danger);">
+      <span class="insight-title" id="statLabelLow" data-i18n="Period Low">Period Low</span>
+      <span class="insight-value" style="color:var(--danger);" id="statLow">—</span>
+      <span class="insight-label" data-i18n="Modal price trough">Modal price trough</span>
+    </div>
+    <div class="insight-card" style="border-top:3px solid var(--info);">
+      <span class="insight-title" id="statLabelAvg" data-i18n="Period Avg">Period Avg</span>
+      <span class="insight-value" style="color:var(--info);" id="statAvg">—</span>
+      <span class="insight-label" data-i18n="Average modal price">Average modal price</span>
+    </div>
+    <div class="insight-card" style="border-top:3px solid var(--warning);">
+      <span class="insight-title" data-i18n="Price Volatility">Price Volatility</span>
+      <span class="insight-value" style="color:var(--warning);" id="statVol">—</span>
+      <span class="insight-label" data-i18n="High-low range %">High-low range %</span>
+    </div>
+    <div class="insight-card" style="border-top:3px solid var(--secondary);">
+      <span class="insight-title" data-i18n="Total Arrival">Total Arrival</span>
+      <span class="insight-value" style="color:var(--secondary);" id="statArrival">—</span>
+      <span class="insight-label" data-i18n="MT for period">MT for period</span>
+    </div>
+    <div class="insight-card" style="border-top:3px solid #8b5cf6;">
+      <span class="insight-title" data-i18n="Active Days">Active Days</span>
+      <span class="insight-value" style="color:#8b5cf6;" id="statDays">—</span>
+      <span class="insight-label" data-i18n="Trading days in period">Trading days in period</span>
+    </div>
+  </div>
+
+  <!-- ── ROW 2: Week-over-Week Comparison ───────────────────────────────── -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:1rem;">
+    <div style="background:var(--bg-card);border:1.5px solid var(--border-color);border-radius:var(--radius-lg);padding:1rem 1.25rem;display:flex;align-items:center;gap:1rem;">
+      <div style="flex:1;">
+        <div style="font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-muted);margin-bottom:0.3rem;" data-i18n="Previous Week Avg Price">Previous Week Avg Price</div>
+        <div id="wowPrice1" style="font-size:1.5rem;font-weight:800;font-family:var(--font-heading);color:var(--text-secondary);">—</div>
+      </div>
+      <i class="fa-solid fa-arrows-left-right" style="color:var(--border-color);font-size:1.2rem;"></i>
+      <div style="flex:1;text-align:right;">
+        <div style="font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-muted);margin-bottom:0.3rem;" data-i18n="This Week Avg Price">This Week Avg Price</div>
+        <div id="wowPrice2" style="font-size:1.5rem;font-weight:800;font-family:var(--font-heading);color:var(--primary);">—</div>
+      </div>
+      <div style="background:var(--bg-secondary);border-radius:var(--radius-md);padding:0.5rem 0.75rem;text-align:center;min-width:70px;">
+        <div style="font-size:0.65rem;color:var(--text-muted);margin-bottom:0.15rem;" data-i18n="Change">Change</div>
+        <div id="wowPriceChange" style="font-size:1rem;font-weight:800;">—</div>
+      </div>
+    </div>
+    <div style="background:var(--bg-card);border:1.5px solid var(--border-color);border-radius:var(--radius-lg);padding:1rem 1.25rem;display:flex;align-items:center;gap:1rem;">
+      <div style="flex:1;">
+        <div style="font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-muted);margin-bottom:0.3rem;" data-i18n="Previous Week Arrival">Previous Week Arrival</div>
+        <div id="wowArr1" style="font-size:1.5rem;font-weight:800;font-family:var(--font-heading);color:var(--text-secondary);">—</div>
+      </div>
+      <i class="fa-solid fa-arrows-left-right" style="color:var(--border-color);font-size:1.2rem;"></i>
+      <div style="flex:1;text-align:right;">
+        <div style="font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-muted);margin-bottom:0.3rem;" data-i18n="This Week Arrival">This Week Arrival</div>
+        <div id="wowArr2" style="font-size:1.5rem;font-weight:800;font-family:var(--font-heading);color:var(--secondary);">—</div>
+      </div>
+      <div style="background:var(--bg-secondary);border-radius:var(--radius-md);padding:0.5rem 0.75rem;text-align:center;min-width:70px;">
+        <div style="font-size:0.65rem;color:var(--text-muted);margin-bottom:0.15rem;" data-i18n="Change">Change</div>
+        <div id="wowArrChange" style="font-size:1rem;font-weight:800;">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── ROW 3: Price Trend + Arrival Trend (full-width spans) ──────────── -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;">
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title" id="priceTrendTitle" data-i18n="Modal Price Trend">Modal Price Trend</span>
+        <span class="badge badge-success" style="font-size:0.65rem;"><i class="fa-solid fa-circle" style="font-size:0.45rem;"></i> <span data-i18n="Live">Live</span></span>
+      </div>
+      <div class="chart-body" style="height:240px;"><canvas id="priceTrend30"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title" id="arrivalTrendTitle" data-i18n="Arrival Volume Trend">Arrival Volume Trend</span>
+        <span style="font-size:0.7rem;color:var(--text-muted);" data-i18n="MT / day">MT / day</span>
+      </div>
+      <div class="chart-body" style="height:240px;"><canvas id="arrivalTrend30"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ── ROW 4: Category Donut + Price Distribution + Top Markets ───────── -->
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-bottom:1rem;">
+    <!-- Category arrival breakdown -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title" data-i18n="Arrival by Category">Arrival by Category</span>
+        <span style="font-size:0.7rem;color:var(--text-muted);" data-i18n="Today (MT)">Today (MT)</span>
+      </div>
+      <div class="chart-body" style="height:220px;"><canvas id="categoryDonut"></canvas></div>
+    </div>
+    <!-- Price range distribution -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title" data-i18n="Price Range Distribution">Price Range Distribution</span>
+        <span style="font-size:0.7rem;color:var(--text-muted);" data-i18n="Today's transactions">Today's transactions</span>
+      </div>
+      <div class="chart-body" style="height:220px;"><canvas id="priceDistributionChart"></canvas></div>
+    </div>
+    <!-- Top markets by arrival -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title" data-i18n="Top Markets by Arrival">Top Markets by Arrival</span>
+        <span style="font-size:0.7rem;color:var(--text-muted);" data-i18n="MT today">MT today</span>
+      </div>
+      <div class="chart-body" style="height:220px;"><canvas id="topMarketsChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ── ROW 5: Top Commodities by Price + by Arrival ─────────────────────── -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;">
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title" data-i18n="Top Commodities by Price">Top Commodities by Price</span>
+        <span style="font-size:0.7rem;color:var(--text-muted);" id="topPriceBadge" data-i18n="₹/Qtl today">₹/Qtl today</span>
+      </div>
+      <div class="chart-body" style="height:250px;"><canvas id="topPriceBar"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title" data-i18n="Top Commodities by Arrival">Top Commodities by Arrival</span>
+        <span style="font-size:0.7rem;color:var(--text-muted);" data-i18n="MT today">MT today</span>
+      </div>
+      <div class="chart-body" style="height:250px;"><canvas id="topArrivalBar"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ── ROW 6: Min vs Max Scatter (full width) ─────────────────────────── -->
+  <div class="chart-card" style="margin-bottom:1rem;">
+    <div class="chart-header">
+      <span class="chart-title" data-i18n="Min vs Max Price Scatter">Min vs Max Price Scatter</span>
+      <span style="font-size:0.7rem;color:var(--text-muted);" data-i18n="Bubble size = Arrival volume · Today's transactions">Bubble size = Arrival volume · Today's transactions</span>
+    </div>
+    <div class="chart-body" style="height:280px;"><canvas id="minMaxScatter"></canvas></div>
+  </div>
+
+</div><!-- end #analyticsContent -->
+
+<style>
+.insight-card { transition: transform 0.2s, box-shadow 0.2s; }
+.insight-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
+</style>
+
+<script>
+/* ====================================================================
+   Analytics Page — Single-fetch, multi-chart engine
+   ==================================================================== */
+
+const AC = {
+  charts: {},
+  data: null,
+  loading: false,
+};
+
+function getChartColors(isDark) {
+  return {
+    grid:  isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)',
+    tick:  isDark ? 'rgba(255,255,255,0.4)'  : '#94a3b8',
+    border: isDark ? '#1e293b' : '#ffffff',
+  };
+}
+
+function destroyAll() {
+  Object.values(AC.charts).forEach(c => { try { c.destroy(); } catch(e){} });
+  AC.charts = {};
+}
+
+function fmtPrice(v, withUnit = false) {
+  if (v == null || isNaN(v)) return '—';
+  const unit = localStorage.getItem('agriflow_unit') || 'qtl';
+  const lang = localStorage.getItem('agriflow_lang') || 'en';
+  const divisor = unit === '20kg' ? 5 : 1;
+  const val = Math.round(Number(v) / divisor);
+  if (withUnit) {
+    const unitStr = unit === '20kg' ? (lang === 'gu' ? '/20 કિગ્રા' : '/20kg') : (lang === 'gu' ? '/ક્વિ' : '/Qtl');
+    return '₹' + val.toLocaleString('en-IN') + unitStr;
+  }
+  return '₹' + val.toLocaleString('en-IN');
+}
+function fmtMT(v) {
+  return Number(v).toLocaleString('en-IN', {maximumFractionDigits:1}) + ' MT';
+}
+function wowChange(prev, curr) {
+  if (!prev || !curr) return { pct: 0, up: null };
+  const pct = ((curr - prev) / prev * 100);
+  return { pct: pct.toFixed(1), up: pct >= 0 };
+}
+
+async function loadAnalytics() {
+  if (AC.loading) return;
+  AC.loading = true;
+
+  const commodity = document.getElementById('analyticCommodity').value;
+  const market    = document.getElementById('analyticMarket').value;
+  const days      = document.getElementById('periodSelect').value;
+
+  document.getElementById('analyticsLoader').style.display = 'block';
+  document.getElementById('analyticsContent').style.display = 'none';
+
+  try {
+    const url = `/api/analytics-charts/?commodity=${encodeURIComponent(commodity)}&market=${encodeURIComponent(market)}&days=${days}`;
+    const res  = await fetch(url);
+    const data = await res.json();
+    AC.data    = data;
+    renderAll(data, days);
+  } catch(e) {
+    console.error('Analytics fetch error:', e);
+  }
+
+  document.getElementById('analyticsLoader').style.display = 'none';
+  document.getElementById('analyticsContent').style.display = 'block';
+  AC.loading = false;
+}
+
+function renderAll(d, days) {
+  destroyAll();
+  AC.days = days;
+  const isDark = document.body.classList.contains('dark-theme');
+  const C = getChartColors(isDark);
+  const s = d.summary || {};
+
+  const lang = localStorage.getItem('agriflow_lang') || 'en';
+  const unit = localStorage.getItem('agriflow_unit') || 'qtl';
+
+  // Date label translation helper
+  function fmtDateLabel(lbl) {
+    if (!lbl || typeof lbl !== 'string') return lbl;
+    if (lang === 'gu') {
+      const months = {
+        'Jan': 'જાન્યુ', 'Feb': 'ફેબ્રુ', 'Mar': 'માર્ચ', 'Apr': 'એપ્રિલ', 'May': 'મે', 'Jun': 'જૂન',
+        'Jul': 'જુલાઈ', 'Aug': 'ઓગસ્ટ', 'Sep': 'સપ્ટે', 'Oct': 'ઓક્ટો', 'Nov': 'નવે', 'Dec': 'ડિસે'
+      };
+      let res = lbl;
+      for (const [enM, guM] of Object.entries(months)) {
+        res = res.replace(enM, guM);
+      }
+      return res;
+    }
+    return lbl;
+  }
+
+  // ── Stat Cards ───────────────────────────────────────────────────────
+  if (lang === 'gu') {
+    document.getElementById('statLabelHigh').textContent = `${days}-દિવસ ઊંચો`;
+    document.getElementById('statLabelLow').textContent  = `${days}-દિવસ નીચો`;
+    document.getElementById('statLabelAvg').textContent  = `${days}-દિવસ સરેરાશ`;
+  } else {
+    const label = `${days}-Day`;
+    document.getElementById('statLabelHigh').textContent = label + ' High';
+    document.getElementById('statLabelLow').textContent  = label + ' Low';
+    document.getElementById('statLabelAvg').textContent  = label + ' Avg';
+  }
+
+  document.getElementById('statHigh').textContent    = s.period_high  ? fmtPrice(s.period_high) : '—';
+  document.getElementById('statLow').textContent     = s.period_low   ? fmtPrice(s.period_low)  : '—';
+  document.getElementById('statAvg').textContent     = s.period_avg   ? fmtPrice(s.period_avg)  : '—';
+  document.getElementById('statVol').textContent     = s.period_vol   != null ? s.period_vol + '%' : '—';
+  document.getElementById('statArrival').textContent = s.period_arrival_total != null ? fmtMT(s.period_arrival_total) : '—';
+  document.getElementById('statDays').textContent    = s.active_days != null ? s.active_days + ' / ' + days : '—';
+
+  // ── WoW ──────────────────────────────────────────────────────────────
+  const wow = d.wow || {};
+  document.getElementById('wowPrice1').textContent = wow.week1_avg_price ? fmtPrice(wow.week1_avg_price) : '—';
+  document.getElementById('wowPrice2').textContent = wow.week2_avg_price ? fmtPrice(wow.week2_avg_price) : '—';
+  document.getElementById('wowArr1').textContent   = wow.week1_total_arrival != null ? fmtMT(wow.week1_total_arrival) : '—';
+  document.getElementById('wowArr2').textContent   = wow.week2_total_arrival != null ? fmtMT(wow.week2_total_arrival) : '—';
+
+  const pc = wowChange(wow.week1_avg_price, wow.week2_avg_price);
+  const ac = wowChange(wow.week1_total_arrival, wow.week2_total_arrival);
+  const priceEl = document.getElementById('wowPriceChange');
+  const arrEl   = document.getElementById('wowArrChange');
+
+  if (pc.up !== null) {
+    priceEl.textContent = (pc.up ? '▲' : '▼') + ' ' + Math.abs(pc.pct) + '%';
+    priceEl.style.color = pc.up ? 'var(--primary)' : 'var(--danger)';
+  } else { priceEl.textContent = '—'; }
+
+  if (ac.up !== null) {
+    arrEl.textContent = (ac.up ? '▲' : '▼') + ' ' + Math.abs(ac.pct) + '%';
+    arrEl.style.color = ac.up ? 'var(--secondary)' : 'var(--warning)';
+  } else { arrEl.textContent = '—'; }
+
+  // ── Update titles ─────────────────────────────────────────────────────
+  if (lang === 'gu') {
+    document.getElementById('priceTrendTitle').textContent   = `મોડલ ભાવ વલણ (${days} દિવસ)`;
+    document.getElementById('arrivalTrendTitle').textContent = `આવક જથ્થાનું વલણ (${days} દિવસ)`;
+  } else {
+    document.getElementById('priceTrendTitle').textContent   = `Modal Price Trend (${days} Days)`;
+    document.getElementById('arrivalTrendTitle').textContent = `Arrival Volume Trend (${days} Days)`;
+  }
+
+  const topPriceBadge = document.getElementById('topPriceBadge');
+  if (topPriceBadge) {
+    if (lang === 'gu') {
+      topPriceBadge.textContent = unit === '20kg' ? 'આજે ₹/20 કિગ્રા' : 'આજે ₹/ક્વિ';
+    } else {
+      topPriceBadge.textContent = unit === '20kg' ? '₹/20kg today' : '₹/Qtl today';
+    }
+  }
+
+  // ── 1. Price Trend Line ───────────────────────────────────────────────
+  const pt = d.price_trend || {};
+  const ptRawLabels = pt.labels || [];
+  const ptDisplayLabels = ptRawLabels.map(fmtDateLabel);
+  const priceTrendLabel = lang === 'gu' ? 
+      (unit === '20kg' ? 'સરેરાશ મોડલ ભાવ (₹/20 કિગ્રા)' : 'સરેરાશ મોડલ ભાવ (₹/ક્વિ)') : 
+      (unit === '20kg' ? 'Avg Modal Price (₹/20kg)' : 'Avg Modal Price (₹/Qtl)');
+
+  AC.charts.price = new Chart(document.getElementById('priceTrend30'), {
+    type: 'line',
+    data: {
+      labels: ptDisplayLabels,
+      datasets: [{
+        label: priceTrendLabel,
+        data: pt.data || [],
+        borderColor: '#8b5cf6',
+        backgroundColor: 'rgba(139,92,246,0.12)',
+        borderWidth: 3,
+        pointRadius: 3.5,
+        pointHoverRadius: 8,
+        pointBackgroundColor: '#8b5cf6',
+        pointBorderColor: '#ffffff',
+        pointBorderWidth: 2,
+        fill: true,
+        tension: 0.35,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: {
+        mode: 'index',
+        intersect: false,
+      },
+      onHover: (e, elements) => {
+        if (e.native && e.native.target) {
+          e.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+        }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          enabled: true,
+          mode: 'index',
+          intersect: false,
+          padding: 12,
+          cornerRadius: 8,
+          titleFont: { family: 'Outfit', weight: 'bold' },
+          bodyFont: { family: 'Inter' },
+          callbacks: { label: ctx => ' ' + fmtPrice(ctx.parsed.y, true) }
+        }
+      },
+      scales: {
+        x: { grid: { color: C.grid, borderDash: [5, 5] }, ticks: { color: C.tick, font: { size: 10 }, maxTicksLimit: 10 } },
+        y: {
+          grid: { color: C.grid, borderDash: [5, 5] },
+          ticks: {
+            color: C.tick, font: { size: 10 },
+            callback: v => '₹' + Math.round(v / (unit === '20kg' ? 5 : 1)).toLocaleString('en-IN')
+          }
+        }
+      }
+    }
+  });
+  AC.charts.price._rawLabels = ptRawLabels;
+
+  // ── 2. Arrival Trend Area ─────────────────────────────────────────────
+  const at = d.arrival_trend || {};
+  const atRawLabels = at.labels || [];
+  const atDisplayLabels = atRawLabels.map(fmtDateLabel);
+  AC.charts.arrival = new Chart(document.getElementById('arrivalTrend30'), {
+    type: 'line',
+    data: {
+      labels: atDisplayLabels,
+      datasets: [{
+        label: lang === 'gu' ? 'કુલ આવક (MT)' : 'Total Arrival (MT)',
+        data: at.data || [],
+        borderColor: '#3b82f6',
+        backgroundColor: 'rgba(59,130,246,0.12)',
+        borderWidth: 3,
+        pointRadius: 3.5,
+        pointHoverRadius: 8,
+        pointBackgroundColor: '#3b82f6',
+        pointBorderColor: '#ffffff',
+        pointBorderWidth: 2,
+        fill: true,
+        tension: 0.35,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: {
+        mode: 'index',
+        intersect: false,
+      },
+      onHover: (e, elements) => {
+        if (e.native && e.native.target) {
+          e.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+        }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          enabled: true,
+          mode: 'index',
+          intersect: false,
+          padding: 12,
+          cornerRadius: 8,
+          titleFont: { family: 'Outfit', weight: 'bold' },
+          bodyFont: { family: 'Inter' },
+          callbacks: { label: ctx => ' ' + fmtMT(ctx.parsed.y) }
+        }
+      },
+      scales: {
+        x: { grid: { color: C.grid, borderDash: [5, 5] }, ticks: { color: C.tick, font: { size: 10 }, maxTicksLimit: 10 } },
+        y: { grid: { color: C.grid, borderDash: [5, 5] }, ticks: { color: C.tick, font: { size: 10 }, callback: v => v.toLocaleString('en-IN') + ' MT' } }
+      }
+    }
+  });
+  AC.charts.arrival._rawLabels = atRawLabels;
+
+  // ── 3. Category Donut ─────────────────────────────────────────────────
+  const cat = d.category || {};
+  const catRawLabels = cat.labels || [];
+  const catDisplayLabels = catRawLabels.map(l => typeof translateText === 'function' ? translateText(l, lang) : l);
+  const catColors = ['#10b981','#3b82f6','#f59e0b','#ef4444','#8b5cf6','#06b6d4'];
+  AC.charts.cat = new Chart(document.getElementById('categoryDonut'), {
+    type: 'doughnut',
+    data: {
+      labels: catDisplayLabels,
+      datasets: [{ data: cat.data || [], backgroundColor: catColors, borderWidth: 2, borderColor: C.border, hoverOffset: 8 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '62%',
+      onHover: (e, elements) => {
+        if (e.native && e.native.target) {
+          e.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+        }
+      },
+      plugins: {
+        legend: { position: 'bottom', labels: { color: C.tick, font: { size: 10 }, padding: 10 } },
+        tooltip: { padding: 10, cornerRadius: 8, callbacks: { label: ctx => ' ' + fmtMT(ctx.parsed) } }
+      }
+    }
+  });
+  AC.charts.cat._rawLabels = catRawLabels;
+
+  // ── 4. Price Distribution Doughnut ────────────────────────────────────
+  const dist = d.distribution || {};
+  const distRawLabels = dist.labels || [];
+  const distDisplayLabels = distRawLabels.map(l => {
+    let text = l || '';
+    if (unit === '20kg') {
+      text = text.replace(/1k–3k/g, '200–600')
+                 .replace(/3k–6k/g, '600–1.2k')
+                 .replace(/6k–12k/g, '1.2k–2.4k')
+                 .replace(/< ₹1k/g, '< ₹200')
+                 .replace(/> ₹12k/g, '> ₹2.4k')
+                 .replace(/1k/g, '200')
+                 .replace(/12k/g, '2.4k');
+    }
+    return typeof translateText === 'function' ? translateText(text, lang) : text;
+  });
+  const distColors = ['#10b981','#3b82f6','#f59e0b','#ef4444','#8b5cf6'];
+  AC.charts.dist = new Chart(document.getElementById('priceDistributionChart'), {
+    type: 'doughnut',
+    data: {
+      labels: distDisplayLabels,
+      datasets: [{ data: dist.data || [], backgroundColor: distColors, borderWidth: 2, borderColor: C.border, hoverOffset: 8 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '55%',
+      onHover: (e, elements) => {
+        if (e.native && e.native.target) {
+          e.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+        }
+      },
+      plugins: {
+        legend: { position: 'bottom', labels: { color: C.tick, font: { size: 10 }, padding: 8 } },
+        tooltip: { padding: 10, cornerRadius: 8, callbacks: { label: ctx => ' ' + ctx.parsed + (lang === 'gu' ? ' રેકોર્ડ્સ' : ' records') } }
+      }
+    }
+  });
+  AC.charts.dist._rawLabels = distRawLabels;
+
+  // ── 5. Top Markets horizontal bar ─────────────────────────────────────
+  const tm = d.top_markets || {};
+  const tmRawLabels = tm.labels || [];
+  const tmDisplayLabels = tmRawLabels.map(l => typeof translateText === 'function' ? translateText(l, lang) : l);
+  AC.charts.markets = new Chart(document.getElementById('topMarketsChart'), {
+    type: 'bar',
+    data: {
+      labels: tmDisplayLabels,
+      datasets: [{
+        data: tm.data || [],
+        backgroundColor: 'rgba(16,185,129,0.7)',
+        hoverBackgroundColor: '#10b981',
+        borderRadius: 5, borderSkipped: false,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      onHover: (e, elements) => {
+        if (e.native && e.native.target) {
+          e.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+        }
+      },
+      plugins: { legend: { display: false }, tooltip: { padding: 10, cornerRadius: 8, callbacks: { label: ctx => ' ' + fmtMT(ctx.parsed.x) } } },
+      scales: {
+        x: { grid: { color: C.grid }, ticks: { color: C.tick, font: { size: 9 } } },
+        y: { grid: { display: false }, ticks: { color: C.tick, font: { size: 9 }, callback: function(v) { const l=this.getLabelForValue(v); return l&&l.length>14?l.slice(0,14)+'…':l; } } }
+      }
+    }
+  });
+  AC.charts.markets._rawLabels = tmRawLabels;
+
+  // ── 6. Top Commodities by Price ───────────────────────────────────────
+  const tp = d.top_price || {};
+  const tpRawLabels = tp.labels || [];
+  const tpDisplayLabels = tpRawLabels.map(l => typeof translateText === 'function' ? translateText(l, lang) : l);
+  AC.charts.topPrice = new Chart(document.getElementById('topPriceBar'), {
+    type: 'bar',
+    data: {
+      labels: tpDisplayLabels,
+      datasets: [{
+        data: tp.data || [],
+        backgroundColor: 'rgba(239,68,68,0.72)',
+        hoverBackgroundColor: '#ef4444',
+        borderRadius: 6, borderSkipped: false,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      onHover: (e, elements) => {
+        if (e.native && e.native.target) {
+          e.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+        }
+      },
+      plugins: { legend: { display: false }, tooltip: { padding: 10, cornerRadius: 8, callbacks: { label: ctx => ' ' + fmtPrice(ctx.parsed.x, true) } } },
+      scales: {
+        x: {
+          grid: { color: C.grid },
+          ticks: {
+            color: C.tick, font: { size: 10 },
+            callback: v => '₹' + Math.round(v / (unit === '20kg' ? 5 : 1)).toLocaleString('en-IN')
+          }
+        },
+        y: { grid: { display: false }, ticks: { color: C.tick, font: { size: 10 }, callback: function(v) { const l=this.getLabelForValue(v); return l&&l.length>14?l.slice(0,14)+'…':l; } } }
+      }
+    }
+  });
+  AC.charts.topPrice._rawLabels = tpRawLabels;
+
+  // ── 7. Top Commodities by Arrival ─────────────────────────────────────
+  const ta = d.top_arrival || {};
+  const taRawLabels = ta.labels || [];
+  const taDisplayLabels = taRawLabels.map(l => typeof translateText === 'function' ? translateText(l, lang) : l);
+  AC.charts.topArrival = new Chart(document.getElementById('topArrivalBar'), {
+    type: 'bar',
+    data: {
+      labels: taDisplayLabels,
+      datasets: [{
+        data: ta.data || [],
+        backgroundColor: 'rgba(59,130,246,0.72)',
+        hoverBackgroundColor: '#3b82f6',
+        borderRadius: 6, borderSkipped: false,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      onHover: (e, elements) => {
+        if (e.native && e.native.target) {
+          e.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+        }
+      },
+      plugins: { legend: { display: false }, tooltip: { padding: 10, cornerRadius: 8, callbacks: { label: ctx => ' ' + fmtMT(ctx.parsed.x) } } },
+      scales: {
+        x: { grid: { color: C.grid }, ticks: { color: C.tick, font: { size: 10 }, callback: v => v + ' MT' } },
+        y: { grid: { display: false }, ticks: { color: C.tick, font: { size: 10 }, callback: function(v) { const l=this.getLabelForValue(v); return l&&l.length>14?l.slice(0,14)+'…':l; } } }
+      }
+    }
+  });
+  AC.charts.topArrival._rawLabels = taRawLabels;
+
+  // ── 8. Min vs Max Scatter ─────────────────────────────────────────────
+  const sc = d.scatter || [];
+  const minTitleStr = lang === 'gu' ?
+      (unit === '20kg' ? 'ન્યૂનતમ ભાવ (₹/20 કિગ્રા)' : 'ન્યૂનતમ ભાવ (₹/ક્વિ)') :
+      (unit === '20kg' ? 'Min Price (₹/20kg)' : 'Min Price (₹/Qtl)');
+
+  const maxTitleStr = lang === 'gu' ?
+      (unit === '20kg' ? 'મહત્તમ ભાવ (₹/20 કિગ્રા)' : 'મહત્તમ ભાવ (₹/ક્વિ)') :
+      (unit === '20kg' ? 'Max Price (₹/20kg)' : 'Max Price (₹/Qtl)');
+
+  AC.charts.scatter = new Chart(document.getElementById('minMaxScatter'), {
+    type: 'bubble',
+    data: {
+      datasets: [{
+        label: 'Transactions',
+        data: sc.map(p => ({ x: p.x, y: p.y, r: p.r || 5, label: p.label })),
+        backgroundColor: 'rgba(139,92,246,0.45)',
+        borderColor: 'rgba(139,92,246,0.8)',
+        borderWidth: 1,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const item = ctx.raw;
+              const curLang = localStorage.getItem('agriflow_lang') || 'en';
+              let labelStr = item.label || '';
+              if (curLang === 'gu' && typeof translateText === 'function') {
+                if (labelStr.includes(' @ ')) {
+                  const parts = labelStr.split(' @ ');
+                  labelStr = translateText(parts[0], 'gu') + ' @ ' + translateText(parts[1], 'gu');
+                } else {
+                  labelStr = translateText(labelStr, 'gu');
+                }
+              }
+              const minLbl = curLang === 'gu' ? 'ન્યૂનતમ: ' : 'Min: ';
+              const maxLbl = curLang === 'gu' ? 'મહત્તમ: ' : 'Max: ';
+              return [labelStr, `${minLbl}${fmtPrice(item.x, true)}`, `${maxLbl}${fmtPrice(item.y, true)}`];
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: minTitleStr, color: C.tick, font: { size: 10 } },
+          grid: { color: C.grid },
+          ticks: {
+            color: C.tick, font: { size: 10 },
+            callback: v => '₹' + Math.round(v / (unit === '20kg' ? 5 : 1)).toLocaleString('en-IN')
+          }
+        },
+        y: {
+          title: { display: true, text: maxTitleStr, color: C.tick, font: { size: 10 } },
+          grid: { color: C.grid },
+          ticks: {
+            color: C.tick, font: { size: 10 },
+            callback: v => '₹' + Math.round(v / (unit === '20kg' ? 5 : 1)).toLocaleString('en-IN')
+          }
+        }
+      }
+    }
+  });
+
+  if (typeof registerChart === 'function') {
+    Object.values(AC.charts).forEach(c => registerChart(c));
+  }
+}
+
+// Bind controls
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('analyticsRefreshBtn').addEventListener('click', loadAnalytics);
+  document.getElementById('periodSelect').addEventListener('change', loadAnalytics);
+  document.getElementById('analyticCommodity').addEventListener('change', loadAnalytics);
+  document.getElementById('analyticMarket').addEventListener('change', loadAnalytics);
+  
+  window.addEventListener('languageChanged', () => {
+    if (AC.data && AC.days) {
+      renderAll(AC.data, AC.days);
+    }
+  });
+
+  window.addEventListener('weightUnitChanged', () => {
+    if (AC.data && AC.days) {
+      renderAll(AC.data, AC.days);
+    }
+  });
+
+  loadAnalytics(); // initial load
+});
+</script>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% load static %}
+
+
+{% block content %}
+<!-- BREADCRUMBS -->
+<nav style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.25rem; display:flex; align-items:center; gap:0.4rem;">
+    <a href="{% url 'dashboard' %}" style="color:var(--text-secondary); transition: color 0.15s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'" data-i18n="Dashboard">Dashboard</a>
+    <i class="fa-solid fa-chevron-right" style="font-size:0.6rem; color:var(--text-muted);"></i>
+    <span style="color: var(--primary); font-weight: 600;" data-i18n="Settings">Settings</span>
+</nav>
+
+<div style="max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.35rem;">
+
+
+
+    <!-- Card 2: Language & Display -->
+    <div class="settings-card">
+        <div class="settings-card-header">
+            <div class="settings-card-icon" style="background: rgba(59,130,246,0.1); color: var(--secondary);">
+                <i class="fa-solid fa-palette"></i>
+            </div>
+            <div>
+                <div class="settings-card-title" data-i18n="Language & Display">Language & Display</div>
+                <div class="settings-card-subtitle" data-i18n="Language, price unit, and appearance settings">Language, price unit, and appearance settings</div>
+            </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+            <!-- Language Row -->
+            <div class="settings-row">
+                <div class="settings-row-info">
+                    <div class="settings-row-icon" style="background: rgba(59,130,246,0.1); color: var(--secondary);">
+                        <i class="fa-solid fa-language"></i>
+                    </div>
+                    <div>
+                        <span style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary);" data-i18n="Language">Language</span>
+                        <span style="display: block; font-size: 0.72rem; color: var(--text-secondary); margin-top: 0.1rem;" data-i18n="Choose your preferred language">Choose your preferred language</span>
+                    </div>
+                </div>
+                <div class="header-toggle" id="langToggle">
+                    <button class="toggle-btn active" data-val="en" style="padding: 0.4rem 1.1rem;">EN</button>
+                    <button class="toggle-btn" data-val="gu" style="padding: 0.4rem 1.1rem;">ગુજ</button>
+                </div>
+            </div>
+
+            <!-- Weight Unit Row -->
+            <div class="settings-row">
+                <div class="settings-row-info">
+                    <div class="settings-row-icon" style="background: rgba(245,158,11,0.1); color: var(--warning);">
+                        <i class="fa-solid fa-weight-hanging"></i>
+                    </div>
+                    <div>
+                        <span style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary);" data-i18n="Weight Unit">Weight Unit</span>
+                        <span style="display: block; font-size: 0.72rem; color: var(--text-secondary); margin-top: 0.1rem;" data-i18n="Price display unit for all pages">Price display unit for all pages</span>
+                    </div>
+                </div>
+                <div class="header-toggle" id="unitToggle">
+                    <button class="toggle-btn active" data-val="qtl" style="padding: 0.4rem 1rem;">Qtl (100kg)</button>
+                    <button class="toggle-btn" data-val="20kg" style="padding: 0.4rem 1rem;">20 kg</button>
+                </div>
+            </div>
+
+            <!-- Dark Mode Row -->
+            <div class="settings-row">
+                <div class="settings-row-info">
+                    <div class="settings-row-icon" style="background: rgba(139,92,246,0.1); color: var(--info);">
+                        <i class="fa-solid fa-moon"></i>
+                    </div>
+                    <div>
+                        <span style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary);" data-i18n="Dark Mode">Dark Mode</span>
+                        <span style="display: block; font-size: 0.72rem; color: var(--text-secondary); margin-top: 0.1rem;" data-i18n="Switch to a dark color scheme">Switch to a dark color scheme</span>
+                    </div>
+                </div>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="darkModeTogglePage" onchange="syncDarkMode(this.checked)">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card 3: Admin Actions -->
+    <div class="settings-card">
+        <div class="settings-card-header">
+            <div class="settings-card-icon" style="background: rgba(239,68,68,0.1); color: var(--danger);">
+                <i class="fa-solid fa-database"></i>
+            </div>
+            <div>
+                <div class="settings-card-title" data-i18n="Administrative Actions">Administrative Actions</div>
+                <div class="settings-card-subtitle" data-i18n="Data synchronization and admin tools">Data synchronization and admin tools</div>
+            </div>
+        </div>
+
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1.25rem; line-height: 1.55;" data-i18n="Synchronize agricultural reports within a customized date range from the AGMARKNET filters database directly into MongoDB.">
+            Synchronize agricultural reports within a customized date range from the AGMARKNET database directly into MongoDB.
+        </p>
+        <a href="{% url 'admin_sync' %}" class="btn-primary" style="text-decoration: none; padding: 0.75rem 1.25rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; width: 100%; font-size:0.9rem;">
+            <i class="fa-solid fa-user-gear"></i> <span data-i18n="Open Admin Sync Panel">Open Admin Sync Panel</span>
+        </a>
+    </div>
+
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Dark mode page toggle sync
+        const pageToggle = document.getElementById('darkModeTogglePage');
+        if (pageToggle) {
+            pageToggle.checked = localStorage.getItem('agriflow_dark') === 'true';
+        }
+    });
+
+    function syncDarkMode(on) {
+        document.body.classList.toggle('dark-theme', on);
+        localStorage.setItem('agriflow_dark', on);
+        const mainToggle = document.getElementById('darkModeToggle');
+        if (mainToggle) mainToggle.checked = on;
+    }
+</script>
+{% endblock %}

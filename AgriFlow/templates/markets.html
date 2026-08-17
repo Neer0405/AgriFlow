@@ -1,0 +1,543 @@
+{% extends 'base.html' %}
+{% load static %}
+
+
+{% block content %}
+<style>
+    @keyframes pulse-green {
+        0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+        70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+        100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    @keyframes pulse-red {
+        0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+        70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+        100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .update-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 6px;
+    }
+    .update-dot.dot-active {
+        background-color: #10b981;
+        animation: pulse-green 2s infinite;
+    }
+    .update-dot.dot-inactive {
+        background-color: #ef4444;
+        animation: pulse-red 2s infinite;
+    }
+    .district-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 1.25rem;
+        margin-top: 1rem;
+        margin-bottom: 2.5rem;
+    }
+    .district-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        padding: 1.5rem;
+        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        text-decoration: none;
+        color: inherit;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        position: relative;
+        overflow: hidden;
+        box-shadow: var(--card-shadow);
+    }
+    .district-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 4px;
+        background: var(--primary);
+        opacity: 0;
+        transition: opacity 0.2s ease;
+    }
+    .district-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 10px 20px -5px rgba(0,0,0,0.08);
+        border-color: var(--primary);
+    }
+    .district-card:hover::before {
+        opacity: 1;
+    }
+    .district-card-title {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        margin-bottom: 0.85rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid var(--border-color);
+        padding-bottom: 0.5rem;
+    }
+    .district-card-arrow {
+        font-size: 0.85rem;
+        color: var(--primary);
+        opacity: 0.5;
+        transform: translateX(-3px);
+        transition: all 0.2s ease;
+    }
+    .district-card:hover .district-card-arrow {
+        opacity: 1;
+        transform: translateX(0);
+    }
+    .district-stats {
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+    }
+    .district-stat-row {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+    }
+    .district-stat-val {
+        font-weight: 600;
+        color: var(--text-primary);
+    }
+    .district-stat-val.active-count {
+        color: #10b981;
+    }
+    .filter-info-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        padding: 1.25rem 1.5rem;
+        margin-bottom: 1.5rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        box-shadow: var(--card-shadow);
+    }
+    .market-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+        gap: 1.25rem;
+        margin-top: 1rem;
+        margin-bottom: 2rem;
+    }
+    .market-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        padding: 1.25rem;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        box-shadow: var(--card-shadow);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+    .market-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 10px 20px -5px rgba(0,0,0,0.08);
+        border-color: var(--primary);
+    }
+</style>
+
+<!-- BREADCRUMBS -->
+<nav style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.25rem; display:flex; align-items:center; gap:0.4rem;">
+    <a href="{% url 'dashboard' %}" style="color:var(--text-secondary); transition: color 0.15s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'" data-i18n="Dashboard">Dashboard</a>
+    <i class="fa-solid fa-chevron-right" style="font-size:0.6rem; color:var(--text-muted);"></i>
+    <span style="color: var(--primary); font-weight: 600;" data-i18n="Markets">Markets</span>
+</nav>
+
+<section class="table-container" style="border: none; background: transparent; padding: 0; box-shadow: none;">
+    <!-- FILTER ROW -->
+    <div class="table-header-row" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; box-shadow: var(--card-shadow);">
+        <h1 class="section-title" style="margin-bottom: 0; font-size: 1.35rem;" data-i18n="Markets">Markets</h1>
+        
+        <form method="GET" action="{% url 'markets' %}" class="table-filters">
+            <!-- Search -->
+            <div class="table-search">
+                <i class="fa-solid fa-magnifying-glass table-search-icon"></i>
+                <input type="text" name="search" class="table-search-input" placeholder="Search markets..." data-i18n-placeholder="Search markets..." value="{{ search_query }}">
+            </div>
+            
+            <!-- District Select -->
+            <select name="district" class="table-select">
+                <option value="" data-i18n="All Districts">All Districts</option>
+                {% for dist in districts %}
+                    <option value="{{ dist.name }}" {% if district_filter == dist.name %}selected{% endif %}>{{ dist.name }}</option>
+                {% endfor %}
+            </select>
+            
+            <!-- Status Select -->
+            <select name="status" class="table-select">
+                <option value="" data-i18n="All Status">All Status</option>
+                <option value="Active" {% if status_filter == 'Active' %}selected{% endif %} data-i18n="Active">Active</option>
+                <option value="No Arrival" {% if status_filter == 'No Arrival' %}selected{% endif %} data-i18n="No Arrivals">No Arrivals</option>
+            </select>
+            
+            <button type="submit" class="btn-primary" style="padding: 0.45rem 1rem;">
+                <i class="fa-solid fa-filter"></i> <span data-i18n="Apply Filter">Apply Filter</span>
+            </button>
+            {% if search_query or district_filter or status_filter or selected_date %}
+                <a href="{% url 'markets' %}" class="btn-secondary" style="padding: 0.45rem 1rem; text-decoration: none; display: flex; align-items: center; justify-content: center;">
+                    <span data-i18n="Clear">Clear</span>
+                </a>
+            {% endif %}
+            {% if market_filter %}
+                <input type="hidden" name="market" value="{{ market_filter }}">
+            {% endif %}
+        </form>
+    </div>
+
+    <!-- MAIN CONTENT SWITCHER -->
+    {% if show_market_details %}
+        <!-- MARKET DETAILS DRILL DOWN -->
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; box-shadow: var(--card-shadow); margin-top: 1rem;">
+            <!-- Header bar -->
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem; margin-bottom: 1.5rem;">
+                <div>
+                    <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: 0.75rem;">
+                        <span data-translate>{{ market_obj.name }}</span>
+                        {% if market_obj.status == 'Active' %}
+                            <span class="badge badge-success" style="font-size: 0.75rem; padding: 0.2rem 0.5rem; font-weight: 600; display: inline-flex; align-items: center;"><span class="update-dot dot-active"></span> <span data-i18n="Active">Active</span></span>
+                        {% else %}
+                            <span class="badge badge-danger" style="font-size: 0.75rem; padding: 0.2rem 0.5rem; font-weight: 600; display: inline-flex; align-items: center;"><span class="update-dot dot-inactive"></span> <span data-i18n="No Arrivals">No Arrivals</span></span>
+                        {% endif %}
+                    </h2>
+                    <p style="color: var(--text-secondary); font-size: 0.85rem; margin: 0.25rem 0 0 0;"><span data-i18n="Daily Price Sheet for">Daily Price Sheet for</span> <span class="date-translate">{{ target_date_obj|date:"d F Y" }}</span></p>
+                </div>
+                {% if from_commodity %}
+                    <a href="{% url 'commodity_detail' %}?name={{ from_commodity|urlencode }}&date={{ selected_date }}" class="btn-secondary" style="padding: 0.45rem 1rem; display: flex; align-items: center; gap: 0.5rem; text-decoration: none; font-size: 0.85rem; border-radius: 8px;">
+                        <i class="fa-solid fa-arrow-left"></i> <span data-i18n="Back">Back</span> &nbsp;<span data-translate>{{ from_commodity }}</span>
+                    </a>
+                {% else %}
+                    <a href="?district={{ district_filter }}&search={{ search_query }}&status={{ status_filter }}&date={{ selected_date }}" class="btn-secondary" style="padding: 0.45rem 1rem; display: flex; align-items: center; gap: 0.5rem; text-decoration: none; font-size: 0.85rem; border-radius: 8px;">
+                        <i class="fa-solid fa-arrow-left"></i> <span data-i18n="Back">Back</span> &nbsp;<span data-translate>{{ district_filter|default:"Markets" }}</span>
+                    </a>
+                {% endif %}
+            </div>
+
+            <!-- Stats Overview Cards -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+                <div style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; text-align: center; box-shadow: var(--card-shadow);">
+                    <span style="display: block; font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; margin-bottom: 0.25rem;" data-i18n="District">District</span>
+                    <strong style="font-size: 1.1rem; color: var(--text-primary); display: block; margin-top: 0.25rem;" data-translate>{{ market_obj.district }}</strong>
+                </div>
+                <div style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; text-align: center; box-shadow: var(--card-shadow);">
+                    <span style="display: block; font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; margin-bottom: 0.25rem;" data-i18n="Total Arrivals">Total Arrivals</span>
+                    <strong style="font-size: 1.1rem; color: var(--primary); display: block; margin-top: 0.25rem;">{{ market_obj.total_arrival|floatformat:2 }} MT</strong>
+                </div>
+                <div style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; text-align: center; box-shadow: var(--card-shadow);">
+                    <span style="display: block; font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; margin-bottom: 0.25rem;" data-i18n="Avg Price">Avg Price</span>
+                    <strong style="font-size: 1.1rem; color: var(--text-primary); display: block; margin-top: 0.25rem;">
+                        {% if market_obj.avg_price > 0 %}
+                            <span data-price-qtl="{{ market_obj.avg_price|floatformat:0 }}">₹{{ market_obj.avg_price|floatformat:0 }}</span><span data-unit-label>/Qtl</span>
+                        {% else %}
+                            <span data-price-qtl="0">₹0</span><span data-unit-label>/Qtl</span>
+                        {% endif %}
+                    </strong>
+                </div>
+                <div style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; text-align: center; box-shadow: var(--card-shadow);">
+                    <span style="display: block; font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; margin-bottom: 0.25rem;" data-i18n="Crops Traded">Crops Traded</span>
+                    <strong style="font-size: 1.1rem; color: var(--text-primary); display: block; margin-top: 0.25rem;">{{ total_commodities }} <span data-i18n="Commodities">Commodities</span></strong>
+                </div>
+                <div style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; text-align: center; box-shadow: var(--card-shadow);">
+                    <span style="display: block; font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; margin-bottom: 0.25rem;" data-i18n="Top Value Crop">Top Value Crop</span>
+                    <strong style="font-size: 0.9rem; color: #047857; display: block; margin-top: 0.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ highest_commodity.commodity }} (₹{{ highest_commodity.modal_price|floatformat:0 }})">
+                        {% if highest_commodity %}
+                            <span data-translate>{{ highest_commodity.commodity }}</span> (₹<span data-price-qtl="{{ highest_commodity.modal_price|floatformat:0 }}">{{ highest_commodity.modal_price|floatformat:0 }}</span>)
+                        {% else %}
+                            -
+                        {% endif %}
+                    </strong>
+                </div>
+            </div>
+
+            <!-- Vertical Stack Layout for Table and Dynamic Comparison Chart -->
+            <div style="display: flex; flex-direction: column; gap: 1.5rem; margin-top: 1.5rem;">
+                <!-- Daily commodities transactions -->
+                <div style="display: flex; flex-direction: column; min-width: 0; width: 100%;">
+                    <h3 style="font-size: 1.1rem; font-weight: 600; color: var(--text-primary); margin-bottom: 1rem;" data-i18n="Daily Traded Commodities & Prices">Daily Traded Commodities & Prices</h3>
+                    <div class="agri-table-wrapper" style="margin-bottom: 0;">
+                        <table class="agri-table">
+                            <thead>
+                                <tr>
+                                    <th data-i18n="Commodity">Commodity</th>
+                                    <th data-i18n="Category">Category</th>
+                                    <th data-i18n="Arrival Quantity (MT)">Arrival Quantity (MT)</th>
+                                    <th data-i18n="Min Price (₹/Qtl)">Min Price (₹/Qtl)</th>
+                                    <th data-i18n="Max Price (₹/Qtl)">Max Price (₹/Qtl)</th>
+                                    <th data-i18n="Modal Price (₹/Qtl)">Modal Price (₹/Qtl)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for tx in market_txs %}
+                                <tr>
+                                    <td style="font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
+                                        <span class="crop-icon-wrapper">{{ tx.icon_html|safe }}</span>
+                                        <a href="{% url 'commodity_detail' %}?name={{ tx.commodity|urlencode }}&date={{ selected_date }}" style="color: inherit; text-decoration: none; transition: color 0.15s ease;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='inherit'">
+                                            <span class="crop-name">{{ tx.commodity }}</span>
+                                        </a>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-info">{{ tx.category }}</span>
+                                    </td>
+                                    <td>{{ tx.arrival_quantity|floatformat:2 }}</td>
+                                    <td><span data-price-qtl="{{ tx.min_price|floatformat:0 }}">₹{{ tx.min_price|floatformat:0 }}</span></td>
+                                    <td><span data-price-qtl="{{ tx.max_price|floatformat:0 }}">₹{{ tx.max_price|floatformat:0 }}</span></td>
+                                    <td style="font-weight: 600; color: var(--primary);"><span data-price-qtl="{{ tx.modal_price|floatformat:0 }}">₹{{ tx.modal_price|floatformat:0 }}</span></td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 3rem;">
+                                        <i class="fa-regular fa-folder-open" style="font-size: 2rem; margin-bottom: 0.5rem; display: block;"></i>
+                                        <span data-i18n="No arrivals recorded today.">No arrivals recorded today.</span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Price Comparison Horizontal Bar Chart -->
+                <div class="chart-card" style="min-width: 0; width: 100%;">
+                    <div class="chart-header">
+                        <span class="chart-title" data-i18n="Modal Price Comparison (₹/Qtl)">Modal Price Comparison (₹/Qtl)</span>
+                    </div>
+                    <div class="chart-body" style="height: 380px; position: relative;">
+                        {% if market_txs %}
+                            <script id="marketChartLabels" type="application/json">{{ market_chart_labels|safe }}</script>
+                            <script id="marketChartValues" type="application/json">{{ market_chart_values|safe }}</script>
+                            <canvas id="marketCommoditiesChart" 
+                                    data-labels='{{ market_chart_labels|safe }}' 
+                                    data-values='{{ market_chart_values|safe }}'>
+                            </canvas>
+                        {% else %}
+                            <div style="text-align: center; color: var(--text-secondary); padding-top: 6rem;">
+                                <i class="fa-solid fa-chart-bar" style="font-size: 2rem; margin-bottom: 0.5rem; display: block;"></i>
+                                <span data-i18n="No pricing data available to plot.">No pricing data available to plot.</span>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% elif not show_table %}
+        <div style="margin-bottom: 1rem; padding-left: 0.25rem;">
+            <h2 style="font-size: 1.1rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.25rem;" data-i18n="Districts Overview">Districts Overview</h2>
+            <p style="color: var(--text-secondary); font-size: 0.88rem; margin: 0;" data-i18n="Click on a district card below to drill down and view its APMC markets and live daily prices.">Click on a district card below to drill down and view its APMC markets and live daily prices.</p>
+        </div>
+        
+        <div class="district-grid">
+            {% for card in district_cards %}
+                <a href="?district={{ card.name }}&date={{ selected_date }}" class="district-card">
+                    <div>
+                        <div class="district-card-title">
+                            <span data-translate>{{ card.name }}</span>
+                            <span class="district-card-arrow"><i class="fa-solid fa-arrow-right-long"></i></span>
+                        </div>
+                        <div class="district-stats">
+                            <div class="district-stat-row">
+                                <span data-i18n="APMC Markets:">APMC Markets:</span>
+                                <span class="district-stat-val">{{ card.total_markets }}</span>
+                            </div>
+                            <div class="district-stat-row">
+                                <span data-i18n="Active Trades:">Active Trades:</span>
+                                <span class="district-stat-val active-count">{{ card.active_markets }} <span data-i18n="active">active</span></span>
+                            </div>
+                            <div class="district-stat-row">
+                                <span data-i18n="Total Arrivals:">Total Arrivals:</span>
+                                <span class="district-stat-val" style="color: var(--primary);">{{ card.total_arrival|floatformat:2 }} MT</span>
+                            </div>
+                            <div class="district-stat-row">
+                                <span data-i18n="Avg Modal Price:">Avg Modal Price:</span>
+                                <span class="district-stat-val"><span data-price-qtl="{{ card.avg_price|floatformat:0 }}">₹{{ card.avg_price|floatformat:0 }}</span><span data-unit-label>/Qtl</span></span>
+                            </div>
+                        </div>
+                        <!-- Activity level bar -->
+                        <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color);">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                                <span style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-muted);" data-i18n="Activity Level">Activity Level</span>
+                                {% if card.active_markets == 0 %}
+                                    <span style="font-size: 0.68rem; color: var(--text-muted);" data-i18n="Inactive">Inactive</span>
+                                {% elif card.active_markets >= card.total_markets|floatformat:0 %}
+                                    <span style="font-size: 0.68rem; color: var(--primary); font-weight: 700;" data-i18n="High">🔥 High</span>
+                                {% else %}
+                                    <span style="font-size: 0.68rem; color: var(--warning); font-weight: 600;" data-i18n="Medium">Medium</span>
+                                {% endif %}
+                            </div>
+                            <div class="district-activity-bar">
+                                {% if card.total_markets > 0 %}
+                                    <div class="district-activity-fill {% if card.active_markets == 0 %}activity-low{% elif card.active_markets >= card.total_markets %}activity-high{% else %}activity-medium{% endif %}"
+                                         data-width="{% widthratio card.active_markets card.total_markets 100 %}"></div>
+                                {% else %}
+                                    <div class="district-activity-fill activity-low" style="width: 0%;"></div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            {% empty %}
+                <div style="grid-column: 1 / -1; text-align: center; color: var(--text-secondary); padding: 3rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: var(--card-shadow);">
+                    <i class="fa-regular fa-folder-open" style="font-size: 2rem; margin-bottom: 0.5rem; display: block;"></i>
+                    <span data-i18n="No district data found.">No district data found.</span>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <!-- DRILL DOWN CONTAINER -->
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; box-shadow: var(--card-shadow);">
+            <div class="filter-info-card" style="border: none; background: transparent; padding: 0; box-shadow: none; margin-bottom: 1.25rem;">
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                    <i class="fa-solid fa-circle-info" style="color: var(--primary); font-size: 1.1rem;"></i>
+                    <span style="font-size: 0.95rem; color: var(--text-secondary);">
+                        <span data-i18n="Showing markets in">Showing markets in</span> 
+                        {% if district_filter %}
+                            <strong data-translate>{{ district_filter }}</strong> <span data-i18n="district">district</span>
+                        {% else %}
+                            <span data-i18n="filtered search">filtered search</span>
+                        {% endif %} 
+                        ({{ total_count }} <span data-i18n="markets found">markets found</span>)
+                    </span>
+                </div>
+                <a href="?date={{ selected_date }}" class="btn-secondary" style="padding: 0.45rem 1rem; display: flex; align-items: center; gap: 0.5rem; text-decoration: none; font-size: 0.85rem;">
+                    <i class="fa-solid fa-arrow-left"></i> <span data-i18n="Back to Districts">Back to Districts</span>
+                </a>
+            </div>
+            
+            <!-- DRILL DOWN MARKET CARDS GRID -->
+            <div class="market-grid">
+                {% for item in page_obj %}
+                    <a href="?district={{ district_filter }}&search={{ search_query }}&status={{ status_filter }}&market={{ item.name }}&date={{ selected_date }}" class="market-card" style="text-decoration: none; color: inherit; display: block;">
+                        <div>
+                            <div style="display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.85rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                                    <span style="font-size: 0.7rem; text-transform: uppercase; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.5px;" data-i18n="APMC Market">APMC Market</span>
+                                    {% if item.status == 'Active' %}
+                                        <span class="badge badge-success" style="padding: 0.2rem 0.5rem; font-size: 0.72rem; flex-shrink: 0; display: inline-flex; align-items: center;"><span class="update-dot dot-active"></span> <span data-i18n="Active">Active</span></span>
+                                    {% else %}
+                                        <span class="badge badge-danger" style="padding: 0.2rem 0.5rem; font-size: 0.72rem; flex-shrink: 0; display: inline-flex; align-items: center;"><span class="update-dot dot-inactive"></span> <span data-i18n="No Arrivals">No Arrivals</span></span>
+                                    {% endif %}
+                                </div>
+                                <h3 style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin: 0; line-height: 1.3;" data-translate>{{ item.name }}</h3>
+                            </div>
+                            <div class="district-stats">
+                                <div class="district-stat-row">
+                                    <span data-i18n="District:">District:</span>
+                                    <span class="district-stat-val" data-translate>{{ item.district }}</span>
+                                </div>
+                                <div class="district-stat-row">
+                                    <span data-i18n="Total Arrivals:">Total Arrivals:</span>
+                                    <span class="district-stat-val" style="color: var(--primary);">{{ item.total_arrival|floatformat:2 }} MT</span>
+                                </div>
+                                <div class="district-stat-row">
+                                    <span data-i18n="Avg Modal Price:">Avg Modal Price:</span>
+                                    <span class="district-stat-val">
+                                        {% if item.avg_price > 0 %}
+                                            <span data-price-qtl="{{ item.avg_price|floatformat:0 }}">₹{{ item.avg_price|floatformat:0 }}</span><span data-unit-label>/Qtl</span>
+                                        {% else %}
+                                            <span data-price-qtl="0">₹0</span><span data-unit-label>/Qtl</span>
+                                        {% endif %}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+                {% empty %}
+                    <div style="grid-column: 1 / -1; text-align: center; color: var(--text-secondary); padding: 3rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: var(--card-shadow);">
+                        <i class="fa-regular fa-folder-open" style="font-size: 2rem; margin-bottom: 0.5rem; display: block;"></i>
+                        <span data-i18n="No markets found matching the filters.">No markets found matching the filters.</span>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <!-- PAGINATION FOOTER -->
+            {% if page_obj.paginator.num_pages > 1 %}
+            <div class="table-footer" style="padding-top: 1.25rem; border-top: 1px solid var(--border-color); margin-top: 1rem;">
+                <span class="pagination-info" style="font-size: 0.88rem; color: var(--text-secondary);" data-start="{{ page_obj.start_index }}" data-end="{{ page_obj.end_index }}" data-total="{{ total_count }}">
+                    Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ total_count }} entries
+                </span>
+                
+                <ul class="pagination">
+                    <!-- Previous Button -->
+                    <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+                        <a href="?page={% if page_obj.has_previous %}{{ page_obj.previous_page_number }}{% else %}1{% endif %}&search={{ search_query }}&district={{ district_filter }}&status={{ status_filter }}&date={{ selected_date }}" aria-label="Previous">
+                            <i class="fa-solid fa-angle-left"></i>
+                        </a>
+                    </li>
+
+                    <!-- Page numbers -->
+                    {% for num in page_obj.paginator.page_range %}
+                        {% if num == page_obj.number %}
+                            <li class="page-item active">
+                                <a href="#">{{ num }}</a>
+                            </li>
+                        {% elif num > page_obj.number|add:-3 and num < page_obj.number|add:3 %}
+                            <li class="page-item">
+                                <a href="?page={{ num }}&search={{ search_query }}&district={{ district_filter }}&status={{ status_filter }}&date={{ selected_date }}">{{ num }}</a>
+                            </li>
+                        {% endif %}
+                    {% endfor %}
+
+                    <!-- Next Button -->
+                    <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+                        <a href="?page={% if page_obj.has_next %}{{ page_obj.next_page_number }}{% else %}{{ page_obj.number }}{% endif %}&search={{ search_query }}&district={{ district_filter }}&status={{ status_filter }}&date={{ selected_date }}" aria-label="Next">
+                            <i class="fa-solid fa-angle-right"></i>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+    {% endif %}
+</section>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Apply district activity bar widths from data attribute
+    document.querySelectorAll('.district-activity-fill[data-width]').forEach(el => {
+        el.style.width = (el.dataset.width || 0) + '%';
+    });
+
+    const searchInput = document.querySelector('.table-search-input');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            const query = searchInput.value.toLowerCase().trim();
+            
+            // 1. Filter District Cards
+            const districtCards = document.querySelectorAll('.district-card');
+            if (districtCards.length > 0) {
+                districtCards.forEach(card => {
+                    const text = card.querySelector('.district-card-title span').innerText.toLowerCase();
+                    if (text.includes(query)) {
+                        card.style.display = '';
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+            }
+            
+            // 2. Filter Market Cards
+            const marketCards = document.querySelectorAll('.market-card');
+            if (marketCards.length > 0) {
+                marketCards.forEach(card => {
+                    const text = card.querySelector('h3').innerText.toLowerCase();
+                    if (text.includes(query)) {
+                        card.style.display = '';
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

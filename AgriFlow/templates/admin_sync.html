@@ -1,0 +1,248 @@
+{% extends 'base.html' %}
+{% load static %}
+
+
+{% block content %}
+<!-- BREADCRUMBS -->
+<nav style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.25rem;">
+    <span data-i18n="Dashboard">Dashboard</span> &gt; <a href="{% url 'settings' %}" style="color: inherit; text-decoration: none;" data-i18n="Settings">Settings</a> &gt; <span style="color: var(--primary); font-weight: 500;" data-i18n="Admin Sync">Admin Sync</span>
+</nav>
+
+<div style="max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.5rem;">
+    <div class="settings-card" style="padding: 2rem; background-color: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--card-shadow);">
+        <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+            <div style="width: 36px; height: 36px; border-radius: 50%; background: rgba(16, 185, 129, 0.1); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+                <i class="fa-solid fa-cloud-arrow-down"></i>
+            </div>
+            <div>
+                <h1 style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin: 0;" data-i18n="AGMARKNET Range Synchronizer">AGMARKNET Range Synchronizer</h1>
+                <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;" data-i18n="Fetch historical daily price reports and store them in MongoDB using parallel threads.">Fetch historical daily price reports and store them in MongoDB using parallel threads.</p>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div style="display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; background-color: rgba(0,0,0,0.02); padding: 1rem; border-radius: var(--radius-md); border: 1px dashed var(--border-color); align-items: center;">
+            <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 0.5rem; margin-right: 0.5rem;" data-i18n="Quick Actions:">
+                <i class="fa-solid fa-bolt"></i> Quick Actions:
+            </div>
+            <button type="button" id="quickTodayBtn" class="btn-primary" style="padding: 0.45rem 1rem; font-size: 0.8rem; border-radius: var(--radius-sm); cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; border: none; font-weight: 600; transition: all 0.2s;">
+                <i class="fa-solid fa-calendar-day"></i> <span data-i18n="Sync Today's Data">Sync Today's Data</span>
+            </button>
+            <button type="button" id="quickYesterdayBtn" class="btn-primary" style="padding: 0.45rem 1rem; font-size: 0.8rem; border-radius: var(--radius-sm); cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; border: none; font-weight: 600; background-color: var(--warning); transition: all 0.2s;">
+                <i class="fa-solid fa-calendar-minus"></i> <span data-i18n="Sync Yesterday's Data">Sync Yesterday's Data</span>
+            </button>
+        </div>
+
+        <form id="syncForm" style="display: flex; flex-direction: column; gap: 1.25rem;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
+                <div class="form-group" style="display: flex; flex-direction: column; gap: 0.5rem;">
+                    <label for="startDate" style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);" data-i18n="Start Date">Start Date</label>
+                    <input type="date" id="startDate" class="form-control" required style="padding: 0.65rem 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-md); background-color: var(--bg-card); color: var(--text-primary); outline: none;">
+                </div>
+                <div class="form-group" style="display: flex; flex-direction: column; gap: 0.5rem;">
+                    <label for="endDate" style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);" data-i18n="End Date">End Date</label>
+                    <input type="date" id="endDate" class="form-control" required style="padding: 0.65rem 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-md); background-color: var(--bg-card); color: var(--text-primary); outline: none;">
+                </div>
+            </div>
+
+            <!-- PROXY OPTIONS -->
+            <div class="form-group" style="display: flex; flex-direction: column; gap: 0.5rem;">
+                <label for="proxies" style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 0.4rem;">
+                    <i class="fa-solid fa-server"></i> <span data-i18n="Proxies List (Optional - One proxy per line)">Proxies List (Optional - One proxy per line)</span>
+                </label>
+                <textarea id="proxies" placeholder="e.g.&#10;http://185.22.14.5:8080&#10;http://user:pass@192.168.1.1:3128" rows="3" style="padding: 0.65rem 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-md); background-color: var(--bg-card); color: var(--text-primary); outline: none; font-family: monospace; font-size: 0.85rem; resize: vertical;"></textarea>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 0.5rem;">
+                <a href="{% url 'settings' %}" class="btn-secondary" style="text-decoration: none; padding: 0.65rem 1.25rem; display: inline-flex; align-items: center; justify-content: center; font-size: 0.88rem; font-weight: 600; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-secondary); transition: all 0.2s;" data-i18n="Back to Settings">
+                    Back to Settings
+                </a>
+                <button type="submit" id="startSyncBtn" class="btn-primary" style="padding: 0.65rem 1.5rem; font-size: 0.88rem; font-weight: 600; border-radius: var(--radius-sm); cursor: pointer;">
+                    <i class="fa-solid fa-rotate"></i> <span data-i18n="Start Range Sync">Start Range Sync</span>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- PROGRESS BOX -->
+    <div id="progressBox" class="settings-card" style="display: none; padding: 2rem; background-color: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--card-shadow);">
+        <h2 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-top: 0; margin-bottom: 0.5rem;" data-i18n="Syncing Progress">Syncing Progress</h2>
+        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+            <span id="progressText" data-i18n="Preparing...">Preparing...</span>
+            <span id="progressPercent">0%</span>
+        </div>
+        <!-- Progress Bar -->
+        <div style="width: 100%; height: 8px; background-color: var(--border-color); border-radius: 4px; overflow: hidden; margin-bottom: 1.5rem;">
+            <div id="progressBar" style="width: 0%; height: 100%; background-color: var(--primary); transition: width 0.3s ease; border-radius: 4px;"></div>
+        </div>
+
+        <!-- Sync Log List -->
+        <h3 style="font-size: 0.9rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.25rem;" data-i18n="Sync Action Log">Sync Action Log</h3>
+        <div id="syncLog" style="max-height: 200px; overflow-y: auto; background-color: rgba(0,0,0,0.02); border: 1px solid var(--border-color); border-radius: 6px; padding: 0.75rem; font-family: monospace; font-size: 0.8rem; display: flex; flex-direction: column; gap: 0.4rem;">
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const syncForm = document.getElementById('syncForm');
+    const startSyncBtn = document.getElementById('startSyncBtn');
+    const progressBox = document.getElementById('progressBox');
+    const progressBar = document.getElementById('progressBar');
+    const progressPercent = document.getElementById('progressPercent');
+    const progressText = document.getElementById('progressText');
+    const syncLog = document.getElementById('syncLog');
+    const quickTodayBtn = document.getElementById('quickTodayBtn');
+    const quickYesterdayBtn = document.getElementById('quickYesterdayBtn');
+    const startDateInput = document.getElementById('startDate');
+    const endDateInput = document.getElementById('endDate');
+
+    function getFormattedDate(dateObj) {
+        const yyyy = dateObj.getFullYear();
+        const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const dd = String(dateObj.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function triggerFormSubmit() {
+        if (typeof syncForm.requestSubmit === 'function') {
+            syncForm.requestSubmit();
+        } else {
+            syncForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+        }
+    }
+
+    quickTodayBtn.addEventListener('click', function () {
+        const todayStr = getFormattedDate(new Date());
+        startDateInput.value = todayStr;
+        endDateInput.value = todayStr;
+        triggerFormSubmit();
+    });
+
+    quickYesterdayBtn.addEventListener('click', function () {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yesterdayStr = getFormattedDate(yesterday);
+        startDateInput.value = yesterdayStr;
+        endDateInput.value = yesterdayStr;
+        triggerFormSubmit();
+    });
+
+    syncForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+
+        const startDate = document.getElementById('startDate').value;
+        const endDate = document.getElementById('endDate').value;
+        const proxiesText = document.getElementById('proxies').value;
+
+        // Reset UI
+        progressBox.style.display = 'block';
+        syncLog.innerHTML = '<div>Initiating sync task on backend...</div>';
+        progressBar.style.width = '0%';
+        progressPercent.innerText = '0%';
+        progressText.innerText = 'Preparing...';
+        
+        startSyncBtn.disabled = true;
+        startSyncBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing...';
+
+        try {
+            // Start sync task
+            const startResponse = await fetch('/api/start-sync/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({
+                    start_date: startDate,
+                    end_date: endDate,
+                    proxies: proxiesText
+                })
+            });
+            const startData = await startResponse.json();
+
+            if (!startData.success) {
+                syncLog.innerHTML = `<div style="color: #ef4444;">Error starting sync task: ${startData.message}</div>`;
+                startSyncBtn.disabled = false;
+                startSyncBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> Start Range Sync';
+                return;
+            }
+
+            const taskId = startData.task_id;
+            
+            // Poll for progress updates
+            const pollInterval = setInterval(async () => {
+                try {
+                    const progressResponse = await fetch(`/api/sync-progress/?task_id=${taskId}`);
+                    const progressData = await progressResponse.json();
+
+                    if (!progressData.success) {
+                        clearInterval(pollInterval);
+                        syncLog.innerHTML += `<div style="color: #ef4444;">Error fetching task progress: ${progressData.message}</div>`;
+                        startSyncBtn.disabled = false;
+                        startSyncBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> Start Range Sync';
+                        return;
+                    }
+
+                    const total = progressData.total;
+                    const completed = progressData.completed;
+                    const logs = progressData.logs || [];
+                    const isFinished = progressData.is_finished;
+                    const error = progressData.error;
+
+                    // Update UI logs
+                    syncLog.innerHTML = '';
+                    logs.forEach(log => {
+                        const logRow = document.createElement('div');
+                        if (log.startsWith('✓')) {
+                            logRow.style.color = '#10b981';
+                        } else if (log.startsWith('✗')) {
+                            logRow.style.color = '#ef4444';
+                        } else {
+                            logRow.style.color = 'var(--text-primary)';
+                        }
+                        logRow.innerText = log;
+                        syncLog.appendChild(logRow);
+                    });
+                    syncLog.scrollTop = syncLog.scrollHeight;
+
+                    // Update Progress Bar
+                    if (total > 0) {
+                        const percent = Math.round((completed / total) * 100);
+                        progressBar.style.width = `${percent}%`;
+                        progressPercent.innerText = `${percent}%`;
+                        progressText.innerText = `Processed ${completed} of ${total} days...`;
+                    }
+
+                    if (error) {
+                        clearInterval(pollInterval);
+                        const errRow = document.createElement('div');
+                        errRow.style.color = '#ef4444';
+                        errRow.style.fontWeight = 'bold';
+                        errRow.innerText = `✗ Sync failed: ${error}`;
+                        syncLog.appendChild(errRow);
+                        syncLog.scrollTop = syncLog.scrollHeight;
+                        
+                        startSyncBtn.disabled = false;
+                        startSyncBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> Start Range Sync';
+                    } else if (isFinished) {
+                        clearInterval(pollInterval);
+                        
+                        startSyncBtn.disabled = false;
+                        startSyncBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> Start Range Sync';
+                    }
+
+                } catch (pollErr) {
+                    console.error('Polling error:', pollErr);
+                }
+            }, 1500);
+
+        } catch (startErr) {
+            syncLog.innerHTML = `<div style="color: #ef4444;">Network error starting sync: ${startErr}</div>`;
+            startSyncBtn.disabled = false;
+            startSyncBtn.innerHTML = '<i class="fa-solid fa-rotate"></i> Start Range Sync';
+        }
+    });
+});
+</script>
+{% endblock %}

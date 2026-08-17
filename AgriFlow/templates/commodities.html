@@ -1,0 +1,612 @@
+{% extends 'base.html' %}
+{% load static %}
+
+
+{% block content %}
+<style>
+    .cat-pill-link { border: 1.5px solid var(--border-color); }
+    .cat-pill-link:hover, .cat-pill-link.cat-pill-active { border-color: var(--primary); }
+
+    /* AI Best Picks CSS Classes (Prevents CSS Linter Errors) */
+    .accent-up { background: linear-gradient(90deg, #10b981, #34d399); }
+    .accent-down { background: linear-gradient(90deg, #ef4444, #f87171); }
+    .accent-neutral { background: linear-gradient(90deg, #8b5cf6, #a78bfa); }
+
+    .color-up { color: #10b981; }
+    .color-down { color: #ef4444; }
+    .color-neutral { color: #8b5cf6; }
+
+    .badge-change-up { color: #10b981; background: rgba(16, 185, 129, 0.1); }
+    .badge-change-down { color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+    .badge-change-neutral { color: #8b5cf6; background: rgba(139, 92, 246, 0.1); }
+
+    .conf-high { background: linear-gradient(90deg, #10b981, #34d399); }
+    .conf-med { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .conf-low { background: linear-gradient(90deg, #ef4444, #f87171); }
+</style>
+<!-- BREADCRUMBS -->
+<nav style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 1rem; display:flex; align-items:center; gap:0.4rem;">
+    <a href="{% url 'dashboard' %}" style="color:var(--text-secondary); transition: color 0.15s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'" data-i18n="Dashboard">Dashboard</a>
+    <i class="fa-solid fa-chevron-right" style="font-size:0.6rem; color:var(--text-muted);"></i>
+    <span style="color: var(--primary); font-weight: 600;" data-i18n="Commodities">Commodities</span>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     AI BULLISH & BEARISH PREDICTIONS
+     ═══════════════════════════════════════════════════════════════ -->
+{% if top_bullish or top_bearish %}
+<div style="display:grid; grid-template-columns: 1fr 1fr; gap:1.25rem; margin-bottom:1.5rem;">
+
+    <!-- TOP BULLISH (PRICE INCREASING ↑) -->
+    <div style="background:var(--bg-card); border:1.5px solid var(--border-color); border-radius:var(--radius-lg); padding:1.2rem; border-top: 3.5px solid #10b981;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.85rem;">
+            <div style="display:flex; align-items:center; gap:0.55rem;">
+                <div style="width:28px; height:28px; border-radius:50%; background:rgba(16,185,129,0.12); color:#10b981; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                    <i class="fa-solid fa-arrow-trend-up" style="font-size:0.8rem;"></i>
+                </div>
+                <div>
+                    <div style="font-size:0.92rem; font-weight:800; color:var(--text-primary); font-family:var(--font-heading);" data-i18n="Top Bullish Predictions">Top Bullish Predictions</div>
+                    <div style="font-size:0.68rem; color:var(--text-muted);" data-i18n="Price Expected to Increase ↑">Price Expected to Increase ↑</div>
+                </div>
+            </div>
+            <span class="badge" style="background:rgba(16,185,129,0.1); color:#10b981; font-weight:700; font-size:0.68rem;" data-i18n="BULLISH">BULLISH</span>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:0.6rem;">
+            {% for pick in top_bullish %}
+            <a href="{% url 'commodity_detail' %}?name={{ pick.name|urlencode }}" style="text-decoration:none; display:block;">
+                <div style="background:var(--bg-primary); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:0.75rem 0.9rem; display:flex; align-items:center; justify-content:space-between; transition:all 0.15s ease;"
+                     onmouseover="this.style.borderColor='#10b981'; this.style.transform='translateX(3px)';"
+                     onmouseout="this.style.borderColor='var(--border-color)'; this.style.transform='none';">
+
+                    <div style="display:flex; align-items:center; gap:0.65rem;">
+                        <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); width:18px;">#{{ forloop.counter }}</span>
+                        <div>
+                            <div style="font-size:0.82rem; font-weight:700; color:var(--text-primary);" data-translate>{{ pick.name }}</div>
+                            <div style="font-size:0.68rem; color:var(--text-muted);">
+                                <span data-price-qtl="{{ pick.current_price|floatformat:0 }}">₹{{ pick.current_price|floatformat:0 }}</span> &rarr; <strong style="color:#10b981;" data-price-qtl="{{ pick.predicted_price|floatformat:0 }}">₹{{ pick.predicted_price|floatformat:0 }}</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="text-align:right;">
+                        <span class="badge-change-up" style="font-size:0.7rem; font-weight:800; border-radius:6px; padding:0.2rem 0.5rem; display:inline-block;">
+                            +{{ pick.change_pct }}%
+                        </span>
+                        <div style="font-size:0.6rem; color:var(--text-muted); margin-top:0.25rem;">
+                            {{ pick.confidence }}% <span data-i18n="conf.">conf.</span>
+                        </div>
+                    </div>
+                </div>
+            </a>
+            {% empty %}
+            <div style="font-size:0.78rem; color:var(--text-muted); padding:1rem; text-align:center;" data-i18n="No bullish predictions for today.">No bullish predictions for today.</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- TOP BEARISH (PRICE DECREASING ↓) -->
+    <div style="background:var(--bg-card); border:1.5px solid var(--border-color); border-radius:var(--radius-lg); padding:1.2rem; border-top: 3.5px solid #ef4444;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.85rem;">
+            <div style="display:flex; align-items:center; gap:0.55rem;">
+                <div style="width:28px; height:28px; border-radius:50%; background:rgba(239,68,68,0.12); color:#ef4444; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                    <i class="fa-solid fa-arrow-trend-down" style="font-size:0.8rem;"></i>
+                </div>
+                <div>
+                    <div style="font-size:0.92rem; font-weight:800; color:var(--text-primary); font-family:var(--font-heading);" data-i18n="Top Bearish Predictions">Top Bearish Predictions</div>
+                    <div style="font-size:0.68rem; color:var(--text-muted);" data-i18n="Price Expected to Decrease ↓">Price Expected to Decrease ↓</div>
+                </div>
+            </div>
+            <span class="badge" style="background:rgba(239,68,68,0.1); color:#ef4444; font-weight:700; font-size:0.68rem;" data-i18n="BEARISH">BEARISH</span>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:0.6rem;">
+            {% for pick in top_bearish %}
+            <a href="{% url 'commodity_detail' %}?name={{ pick.name|urlencode }}" style="text-decoration:none; display:block;">
+                <div style="background:var(--bg-primary); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:0.75rem 0.9rem; display:flex; align-items:center; justify-content:space-between; transition:all 0.15s ease;"
+                     onmouseover="this.style.borderColor='#ef4444'; this.style.transform='translateX(3px)';"
+                     onmouseout="this.style.borderColor='var(--border-color)'; this.style.transform='none';">
+
+                    <div style="display:flex; align-items:center; gap:0.65rem;">
+                        <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); width:18px;">#{{ forloop.counter }}</span>
+                        <div>
+                            <div style="font-size:0.82rem; font-weight:700; color:var(--text-primary);" data-translate>{{ pick.name }}</div>
+                            <div style="font-size:0.68rem; color:var(--text-muted);">
+                                <span data-price-qtl="{{ pick.current_price|floatformat:0 }}">₹{{ pick.current_price|floatformat:0 }}</span> &rarr; <strong style="color:#ef4444;" data-price-qtl="{{ pick.predicted_price|floatformat:0 }}">₹{{ pick.predicted_price|floatformat:0 }}</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="text-align:right;">
+                        <span class="badge-change-down" style="font-size:0.7rem; font-weight:800; border-radius:6px; padding:0.2rem 0.5rem; display:inline-block;">
+                            {{ pick.change_pct }}%
+                        </span>
+                        <div style="font-size:0.6rem; color:var(--text-muted); margin-top:0.25rem;">
+                            {{ pick.confidence }}% <span data-i18n="conf.">conf.</span>
+                        </div>
+                    </div>
+                </div>
+            </a>
+            {% empty %}
+            <div style="font-size:0.78rem; color:var(--text-muted); padding:1rem; text-align:center;" data-i18n="No bearish predictions for today.">No bearish predictions for today.</div>
+            {% endfor %}
+        </div>
+    </div>
+
+</div>
+{% endif %}
+
+<!-- ===== SUMMARY METRIC CARDS ===== -->
+
+<div style="display:grid; grid-template-columns: repeat(4,1fr); gap:1rem; margin-bottom:1.25rem;">
+
+    <!-- Total Commodities -->
+    <div style="background:var(--bg-card); border:1.5px solid var(--border-color); border-radius:var(--radius-lg); padding:1.1rem 1.25rem; display:flex; flex-direction:column; gap:0.4rem; position:relative; overflow:hidden; border-top: 3px solid var(--primary);">
+        <div style="position:absolute;top:0;right:0;width:70px;height:70px;background:var(--primary-light);border-radius:0 var(--radius-lg) 0 50%;" ></div>
+        <div style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-secondary);" data-i18n="Total Commodities">Total Commodities</div>
+        <div style="font-family:var(--font-heading); font-size:2rem; font-weight:800; color:var(--primary); line-height:1;">{{ total_commodities_count }}</div>
+        <div style="font-size:0.72rem; color:var(--text-muted);"><span data-i18n="as of">as of</span> <span class="date-translate">{{ latest_date|date:"d M Y" }}</span></div>
+        <i class="fa-solid fa-wheat-awn" style="position:absolute;right:1rem;top:50%;transform:translateY(-50%);font-size:1.6rem;color:var(--primary);opacity:0.15;"></i>
+    </div>
+
+    <!-- Total Arrival -->
+    <div style="background:var(--bg-card); border:1.5px solid var(--border-color); border-radius:var(--radius-lg); padding:1.1rem 1.25rem; display:flex; flex-direction:column; gap:0.4rem; position:relative; overflow:hidden; border-top: 3px solid var(--secondary);">
+        <div style="position:absolute;top:0;right:0;width:70px;height:70px;background:rgba(59,130,246,0.07);border-radius:0 var(--radius-lg) 0 50%;" ></div>
+        <div style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-secondary);" data-i18n="Total Arrival">Total Arrival</div>
+        <div style="font-family:var(--font-heading); font-size:2rem; font-weight:800; color:var(--secondary); line-height:1;">{{ total_arrival_all|floatformat:0 }}</div>
+        <div style="font-size:0.72rem; color:var(--text-muted);" data-i18n="Metric Tonnes (MT)">Metric Tonnes (MT)</div>
+        <i class="fa-solid fa-truck-ramp-box" style="position:absolute;right:1rem;top:50%;transform:translateY(-50%);font-size:1.6rem;color:var(--secondary);opacity:0.15;"></i>
+    </div>
+
+    <!-- Average Price -->
+    <div style="background:var(--bg-card); border:1.5px solid var(--border-color); border-radius:var(--radius-lg); padding:1.1rem 1.25rem; display:flex; flex-direction:column; gap:0.4rem; position:relative; overflow:hidden; border-top: 3px solid var(--warning);">
+        <div style="position:absolute;top:0;right:0;width:70px;height:70px;background:rgba(245,158,11,0.07);border-radius:0 var(--radius-lg) 0 50%;" ></div>
+        <div style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-secondary);" data-i18n="Average Modal Price">Avg Modal Price</div>
+        <div style="font-family:var(--font-heading); font-size:2rem; font-weight:800; color:var(--warning); line-height:1;"><span data-price-qtl="{{ avg_price_all|floatformat:0 }}">₹{{ avg_price_all|floatformat:0 }}</span></div>
+        <div style="font-size:0.72rem; color:var(--text-muted);" data-i18n="per Quintal">per Quintal</div>
+        <i class="fa-solid fa-indian-rupee-sign" style="position:absolute;right:1rem;top:50%;transform:translateY(-50%);font-size:1.6rem;color:var(--warning);opacity:0.15;"></i>
+    </div>
+
+    <!-- Highest Price -->
+    <div style="background:var(--bg-card); border:1.5px solid var(--border-color); border-radius:var(--radius-lg); padding:1.1rem 1.25rem; display:flex; flex-direction:column; gap:0.4rem; position:relative; overflow:hidden; border-top: 3px solid var(--danger);">
+        <div style="position:absolute;top:0;right:0;width:70px;height:70px;background:rgba(239,68,68,0.07);border-radius:0 var(--radius-lg) 0 50%;" ></div>
+        <div style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-secondary);" data-i18n="Highest Price">Highest Price</div>
+        {% if highest_price_comm %}
+        <div style="font-family:var(--font-heading); font-size:2rem; font-weight:800; color:var(--danger); line-height:1;"><span data-price-qtl="{{ highest_price_comm.avg_price|floatformat:0 }}">₹{{ highest_price_comm.avg_price|floatformat:0 }}</span></div>
+        <div style="font-size:0.72rem; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ highest_price_comm.name }}" data-translate>{{ highest_price_comm.name }}</div>
+        {% else %}
+        <div style="font-family:var(--font-heading); font-size:2rem; font-weight:800; color:var(--danger); line-height:1;">—</div>
+        {% endif %}
+        <i class="fa-solid fa-arrow-trend-up" style="position:absolute;right:1rem;top:50%;transform:translateY(-50%);font-size:1.6rem;color:var(--danger);opacity:0.15;"></i>
+    </div>
+</div>
+
+<!-- ===== CHARTS ROW ===== -->
+<div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:1rem; margin-bottom:1.25rem;">
+
+    <!-- Category Distribution (Donut) -->
+    <div class="chart-card" style="display:flex; flex-direction:column; gap:0.75rem; min-height:280px;">
+        <div class="chart-header">
+            <span class="chart-title" data-i18n="Arrival Share by Commodity">Arrival Share by Commodity</span>
+        </div>
+        <div class="chart-body" style="flex-grow:1; height:220px;">
+            <canvas id="topCommoditiesDonut"
+                    data-labels='{{ donut_labels|safe|default:"[]" }}'
+                    data-values='{{ donut_values|safe|default:"[]" }}'></canvas>
+        </div>
+    </div>
+
+    <!-- Top 6 by Arrival (Horizontal Bar) -->
+    <div class="chart-card" style="display:flex; flex-direction:column; gap:0.75rem; min-height:280px;">
+        <div class="chart-header">
+            <span class="chart-title" data-i18n="Top Commodities by Arrival">Top Commodities by Arrival</span>
+            <span style="font-size:0.7rem; color:var(--text-muted);">MT</span>
+        </div>
+        <div class="chart-body" style="flex-grow:1; height:220px;">
+            <canvas id="topArrivalChart"
+                    data-labels='{{ arrival_labels|safe|default:"[]" }}'
+                    data-values='{{ arrival_values|safe|default:"[]" }}'></canvas>
+        </div>
+    </div>
+
+    <!-- Top 6 by Price (Horizontal Bar) -->
+    <div class="chart-card" style="display:flex; flex-direction:column; gap:0.75rem; min-height:280px;">
+        <div class="chart-header">
+            <span class="chart-title" data-i18n="Top Commodities by Price">Top Commodities by Price</span>
+            <span style="font-size:0.7rem; color:var(--text-muted);">₹/Qtl</span>
+        </div>
+        <div class="chart-body" style="flex-grow:1; height:220px;">
+            <canvas id="topPriceChart"
+                    data-labels='{{ price_labels|safe|default:"[]" }}'
+                    data-values='{{ price_values|safe|default:"[]" }}'></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- ===== CATEGORY BREAKDOWN ROW ===== -->
+<div style="display:grid; grid-template-columns: 1fr 2fr; gap:1rem; margin-bottom:1.25rem;">
+
+    <!-- Category Cards -->
+    <div style="display:flex; flex-direction:column; gap:0.6rem;">
+        {% for cat in categories_with_counts %}
+        <a href="{% url 'commodities' %}?category={{ cat.name }}" class="cat-pill-link{% if category_filter == cat.name %} cat-pill-active{% endif %}" style="background:var(--bg-card); border-radius:var(--radius-md); padding:0.65rem 1rem; display:flex; align-items:center; justify-content:space-between; text-decoration:none; transition:all 0.2s; color:inherit;">
+            <div style="display:flex; align-items:center; gap:0.6rem;">
+                <div style="width:8px; height:8px; border-radius:50%; background:var(--primary);"></div>
+                <span style="font-weight:600; font-size:0.85rem;" data-translate>{{ cat.name }}</span>
+            </div>
+            <span style="background:var(--primary-light); color:var(--primary); font-weight:700; font-size:0.72rem; padding:0.2rem 0.55rem; border-radius:50px;">{{ cat.count }}</span>
+        </a>
+        {% endfor %}
+        {% if category_filter %}
+        <a href="{% url 'commodities' %}" style="background:rgba(239,68,68,0.06); border:1.5px solid var(--danger); border-radius:var(--radius-md); padding:0.55rem 1rem; display:flex; align-items:center; justify-content:center; gap:0.4rem; text-decoration:none; color:var(--danger); font-size:0.8rem; font-weight:600;">
+            <i class="fa-solid fa-xmark"></i> <span data-i18n="Clear Filter">Clear Filter</span>
+        </a>
+        {% endif %}
+    </div>
+
+    <!-- Category Bar Chart -->
+    <div class="chart-card" style="display:flex; flex-direction:column; gap:0.75rem; min-height:200px;">
+        <div class="chart-header">
+            <span class="chart-title" data-i18n="Category Breakdown">Category Breakdown</span>
+            <span style="font-size:0.7rem; color:var(--text-muted);" data-i18n="Commodities per Category">Commodities per Category</span>
+        </div>
+        <div class="chart-body" style="flex-grow:1; height:180px;">
+            <canvas id="categoryChart"
+                    data-labels='{{ cat_labels|safe|default:"[]" }}'
+                    data-counts='{{ cat_counts|safe|default:"[]" }}'
+                    data-arrivals='{{ cat_arrivals|safe|default:"[]" }}'></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- ===== TABLE + LIST SECTION ===== -->
+<div class="table-container" style="display: flex; flex-direction: column;">
+    <!-- Filters header -->
+    <div class="table-header-row">
+        <div style="display:flex; align-items:center; gap:0.75rem;">
+            <h2 class="section-title" style="margin-bottom: 0; font-size:1rem;" data-i18n="Commodities">Commodities</h2>
+            <span class="badge badge-info" style="font-size:0.7rem;">{{ commodities|length }} <span data-i18n="items">items</span></span>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+            <form method="GET" action="{% url 'commodities' %}" class="table-filters">
+                <div class="table-search">
+                    <i class="fa-solid fa-magnifying-glass table-search-icon"></i>
+                    <input type="text" name="search" class="table-search-input" placeholder="Search commodities..." data-i18n-placeholder="Search commodities..." value="{{ search_query }}">
+                </div>
+
+                <select name="category" class="table-select" onchange="this.form.submit()">
+                    <option value="" data-i18n="All Categories">All Categories</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat }}" {% if category_filter == cat %}selected{% endif %} data-translate>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+
+                <button type="submit" class="btn-primary" style="padding: 0.45rem 0.9rem; font-size:0.82rem;">
+                    <i class="fa-solid fa-filter"></i> <span data-i18n="Filter">Filter</span>
+                </button>
+                {% if search_query or category_filter %}
+                    <a href="{% url 'commodities' %}" class="btn-secondary" style="padding: 0.45rem 0.9rem; font-size:0.82rem;">
+                        <i class="fa-solid fa-xmark"></i> <span data-i18n="Clear">Clear</span>
+                    </a>
+                {% endif %}
+            </form>
+
+            <!-- View Toggle -->
+            <div class="view-toggle" id="viewToggle" title="Toggle view">
+                <button class="view-toggle-btn active" id="btnTableView" onclick="switchView('table')" title="Table View">
+                    <i class="fa-solid fa-list"></i>
+                </button>
+                <button class="view-toggle-btn" id="btnCardView" onclick="switchView('card')" title="Card View">
+                    <i class="fa-solid fa-grip"></i>
+                </button>
+                <button class="view-toggle-btn" id="btnCategoryView" onclick="switchView('category')" title="Category-Wise View">
+                    <i class="fa-solid fa-layer-group"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TABLE VIEW -->
+    <div id="tableView" class="agri-table-wrapper" style="flex-grow: 1;">
+        <table class="agri-table">
+            <thead>
+                <tr>
+                    <th data-i18n="Commodity">Commodity</th>
+                    <th data-i18n="Category">Category</th>
+                    <th data-i18n="Arrival (MT)">Arrival (MT)</th>
+                    <th data-i18n="Avg Modal Price">Avg Modal Price</th>
+                    <th data-i18n="Arrival Share">Arrival Share</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in commodities %}
+                <tr data-url="{% url 'commodity_detail' %}?name={{ item.name|urlencode }}" onclick="location.href=this.dataset.url" style="cursor: pointer;">
+                    <td>
+                        <div style="display:flex; align-items:center; gap:0.65rem;">
+                            <div style="width:3px; height:36px; border-radius:4px; background: var(--primary); opacity:0.6; flex-shrink:0;"></div>
+                            <span class="crop-icon-wrapper">{{ item.icon_html|safe }}</span>
+                            <span style="font-weight: 700; color: var(--text-primary);" data-translate>{{ item.name }}</span>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge" data-category-badge data-translate style="font-size:0.65rem; font-weight:700;">{{ item.category }}</span>
+                    </td>
+                    <td style="font-weight: 600;">{{ item.total_arrival|floatformat:1 }}</td>
+                    <td style="font-weight: 700; color: var(--primary);">
+                        <span data-price-qtl="{{ item.avg_price|floatformat:0 }}">₹{{ item.avg_price|floatformat:0 }}</span>
+                        <span data-unit-label style="font-size:0.72rem; font-weight:500; color:var(--text-secondary);"></span>
+                    </td>
+                    <td style="min-width:100px;">
+                        {% if total_arrival_all > 0 %}
+                        {% widthratio item.total_arrival total_arrival_all 100 as pct %}
+                        <div style="display:flex; align-items:center; gap:0.5rem;">
+                            <div style="flex:1; height:5px; background:var(--border-color); border-radius:4px; overflow:hidden;">
+                                <div class="comm-share-fill" data-pct="{{ pct }}" style="height:100%; background:var(--primary); border-radius:4px; min-width:2px;"></div>
+                            </div>
+                            <span style="font-size:0.68rem; font-weight:700; color:var(--text-secondary); white-space:nowrap;">{{ pct }}%</span>
+                        </div>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" style="text-align: center; color: var(--text-secondary); padding: 3rem;">
+                        <i class="fa-regular fa-folder-open" style="font-size: 2rem; margin-bottom: 0.5rem; display: block; color: var(--text-muted);"></i>
+                        <span data-i18n="No commodities found.">No commodities found.</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- CARD VIEW (hidden by default) -->
+    <div id="cardView" style="display:none;" class="commodity-cards-grid">
+        {% for item in commodities %}
+        <a href="{% url 'commodity_detail' %}?name={{ item.name|urlencode }}" class="commodity-card" style="min-height: 150px; justify-content: space-between;">
+            <div style="display:flex; align-items:center; justify-content:space-between; width:100%;">
+                <div style="display: flex; align-items: center;">
+                    {{ item.icon_html|safe }}
+                </div>
+                <span class="badge" data-category-badge data-translate style="font-size:0.65rem; font-weight:700;">{{ item.category }}</span>
+            </div>
+            <div class="commodity-card-name" data-translate style="margin-top: 0.4rem; font-size: 0.92rem; font-weight: 700; color: var(--text-primary); font-family: var(--font-heading); flex-grow: 1; word-wrap: break-word; overflow-wrap: break-word; word-break: break-word;">
+                {{ item.name }}
+            </div>
+            <div style="display:flex; align-items:baseline; justify-content:space-between; margin-top: auto; padding-top: 0.5rem; border-top: 1px solid var(--border-light); width: 100%;">
+                <div class="commodity-card-price" data-price-qtl="{{ item.avg_price|floatformat:0 }}" style="font-size: 1.15rem; font-weight: 800; color: var(--primary); font-family: var(--font-heading);">
+                    ₹{{ item.avg_price|floatformat:0 }}
+                </div>
+                <div style="font-size: 0.68rem; font-weight: 600; color: var(--text-secondary);">
+                    {{ item.total_arrival|floatformat:1 }} MT
+                </div>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+
+    <!-- CATEGORY-WISE VIEW (hidden by default) -->
+    <div id="categoryWiseView" style="display:none; flex-direction:column; gap:1.5rem;">
+        {% for cat_group in commodities_by_category %}
+        <div class="cat-group-block" data-fg="{{ cat_group.fg }}" data-bg="{{ cat_group.bg }}" style="background:var(--bg-card); border:1.5px solid var(--border-color); border-radius:var(--radius-lg); padding:1.25rem; border-top:4px solid var(--cat-fg);">
+            <!-- Category Header -->
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1rem; padding-bottom:0.75rem; border-bottom:1px solid var(--border-color);">
+                <div style="display:flex; align-items:center; gap:0.75rem;">
+                    <div style="width:38px; height:38px; border-radius:50%; background:var(--cat-bg); color:var(--cat-fg); display:flex; align-items:center; justify-content:center; font-size:1.1rem;">
+                        <i class="{{ cat_group.icon }}"></i>
+                    </div>
+                    <div>
+                        <div style="font-size:1.1rem; font-weight:800; color:var(--text-primary);" data-translate>{{ cat_group.name }}</div>
+                        <div style="font-size:0.75rem; color:var(--text-muted);">
+                            <span style="font-weight:700; color:var(--cat-fg);">{{ cat_group.count }}</span> <span data-i18n="items">items</span> · 
+                            <span data-i18n="Total Arrival">Total Arrival</span>: <span style="font-weight:700; color:var(--text-primary);">{{ cat_group.total_arrival|floatformat:1 }} MT</span>
+                        </div>
+                    </div>
+                </div>
+                <span class="badge" data-category-badge data-translate style="font-size:0.72rem; font-weight:700; background:var(--cat-bg); color:var(--cat-fg); border:1px solid var(--cat-fg);">{{ cat_group.name }}</span>
+            </div>
+
+            <!-- Category Commodity Grid -->
+            <div class="commodity-cards-grid">
+                {% for item in cat_group.items %}
+                <a href="{% url 'commodity_detail' %}?name={{ item.name|urlencode }}" class="commodity-card" style="min-height: 140px; justify-content: space-between;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; width:100%;">
+                        <div style="display: flex; align-items: center;">
+                            {{ item.icon_html|safe }}
+                        </div>
+                        <span class="badge" data-category-badge data-translate style="font-size:0.65rem; font-weight:700;">{{ item.category }}</span>
+                    </div>
+                    <div class="commodity-card-name" data-translate style="margin-top: 0.4rem; font-size: 0.92rem; font-weight: 700; color: var(--text-primary); font-family: var(--font-heading); flex-grow: 1; word-wrap: break-word; overflow-wrap: break-word; word-break: break-word;">
+                        {{ item.name }}
+                    </div>
+                    <div style="display:flex; align-items:baseline; justify-content:space-between; margin-top: auto; padding-top: 0.5rem; border-top: 1px solid var(--border-light); width: 100%;">
+                        <div class="commodity-card-price" data-price-qtl="{{ item.avg_price|floatformat:0 }}" style="font-size: 1.15rem; font-weight: 800; color: var(--primary); font-family: var(--font-heading);">
+                            ₹{{ item.avg_price|floatformat:0 }}
+                        </div>
+                        <div style="font-size: 0.68rem; font-weight: 600; color: var(--text-secondary);">
+                            {{ item.total_arrival|floatformat:1 }} MT
+                        </div>
+                    </div>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% empty %}
+        <div style="text-align: center; color: var(--text-secondary); padding: 3rem; background:var(--bg-card); border-radius:var(--radius-lg); border:1.5px solid var(--border-color);">
+            <i class="fa-regular fa-folder-open" style="font-size: 2rem; margin-bottom: 0.5rem; display: block; color: var(--text-muted);"></i>
+            <span data-i18n="No commodities found.">No commodities found.</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+function switchView(view) {
+    const tableView = document.getElementById('tableView');
+    const cardView = document.getElementById('cardView');
+    const catView = document.getElementById('categoryWiseView');
+    const btnTable = document.getElementById('btnTableView');
+    const btnCard = document.getElementById('btnCardView');
+    const btnCat = document.getElementById('btnCategoryView');
+
+    if (view === 'table') {
+        if (tableView) tableView.style.display = '';
+        if (cardView) cardView.style.display = 'none';
+        if (catView) catView.style.display = 'none';
+        if (btnTable) btnTable.classList.add('active');
+        if (btnCard) btnCard.classList.remove('active');
+        if (btnCat) btnCat.classList.remove('active');
+    } else if (view === 'category') {
+        if (tableView) tableView.style.display = 'none';
+        if (cardView) cardView.style.display = 'none';
+        if (catView) catView.style.display = 'flex';
+        if (btnTable) btnTable.classList.remove('active');
+        if (btnCard) btnCard.classList.remove('active');
+        if (btnCat) btnCat.classList.add('active');
+    } else {
+        if (tableView) tableView.style.display = 'none';
+        if (cardView) cardView.style.display = 'grid';
+        if (catView) catView.style.display = 'none';
+        if (btnTable) btnTable.classList.remove('active');
+        if (btnCard) btnCard.classList.add('active');
+        if (btnCat) btnCat.classList.remove('active');
+    }
+    localStorage.setItem('agriflow_comm_view', view);
+}
+
+function colorizeBadges() {
+    document.querySelectorAll('[data-category-badge]').forEach(badge => {
+        const parent = badge.closest('.commodity-card') || badge.closest('tr');
+        if (!parent) return;
+        const iconWrapper = parent.querySelector('.commodity-icon-wrapper');
+        if (iconWrapper) {
+            const bg = iconWrapper.style.backgroundColor || iconWrapper.style.background;
+            const fg = iconWrapper.style.color;
+            if (bg && fg) {
+                badge.style.backgroundColor = bg;
+                badge.style.color = fg;
+                badge.style.borderColor = fg;
+                badge.style.borderStyle = 'solid';
+                badge.style.borderWidth = '1px';
+            }
+        }
+    });
+}
+
+function initCommodityCharts() {
+    const isDark = document.body.classList.contains('dark-theme');
+    const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)';
+    const tickColor = isDark ? 'rgba(255,255,255,0.45)' : '#94a3b8';
+
+    // ---- TOP ARRIVAL horizontal bar ----
+    const arrCanvas = document.getElementById('topArrivalChart');
+    if (arrCanvas) {
+        const labels = JSON.parse(arrCanvas.dataset.labels || '[]');
+        const values = JSON.parse(arrCanvas.dataset.values || '[]');
+        const chart = new Chart(arrCanvas, {
+            type: 'bar',
+            data: {
+                labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: 'rgba(59,130,246,0.75)',
+                    borderRadius: 5,
+                    borderSkipped: false,
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.x + ' MT' } } },
+                scales: {
+                    x: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 } } },
+                    y: { grid: { display: false }, ticks: { color: tickColor, font: { size: 10 }, callback: function(val) { const lbl = this.getLabelForValue(val); return lbl && lbl.length > 12 ? lbl.slice(0, 12) + '…' : lbl; } } }
+                }
+            }
+        });
+        if (typeof registerChart === 'function') registerChart(chart);
+    }
+
+    // ---- TOP PRICE horizontal bar ----
+    const priceCanvas = document.getElementById('topPriceChart');
+    if (priceCanvas) {
+        const labels = JSON.parse(priceCanvas.dataset.labels || '[]');
+        const values = JSON.parse(priceCanvas.dataset.values || '[]');
+        const chart = new Chart(priceCanvas, {
+            type: 'bar',
+            data: {
+                labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: 'rgba(239,68,68,0.75)',
+                    borderRadius: 5,
+                    borderSkipped: false,
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' ₹' + ctx.parsed.x.toLocaleString('en-IN') } } },
+                scales: {
+                    x: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 }, callback: v => '₹' + v } },
+                    y: { grid: { display: false }, ticks: { color: tickColor, font: { size: 10 }, callback: function(val) { const lbl = this.getLabelForValue(val); return lbl && lbl.length > 12 ? lbl.slice(0, 12) + '…' : lbl; } } }
+                }
+            }
+        });
+        if (typeof registerChart === 'function') registerChart(chart);
+    }
+
+    // ---- CATEGORY grouped bar ----
+    const catCanvas = document.getElementById('categoryChart');
+    if (catCanvas) {
+        const labels = JSON.parse(catCanvas.dataset.labels || '[]');
+        const counts = JSON.parse(catCanvas.dataset.counts || '[]');
+        const catColors = ['rgba(16,185,129,0.75)','rgba(59,130,246,0.75)','rgba(245,158,11,0.75)','rgba(239,68,68,0.75)','rgba(139,92,246,0.75)','rgba(6,182,212,0.75)'];
+        const chart = new Chart(catCanvas, {
+            type: 'bar',
+            data: {
+                labels,
+                datasets: [{
+                    label: 'Commodities',
+                    data: counts,
+                    backgroundColor: labels.map((_,i) => catColors[i % catColors.length]),
+                    borderRadius: 6,
+                    borderSkipped: false,
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.y + ' commodities' } } },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 10 } } },
+                    y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 }, stepSize: 1 } }
+                }
+            }
+        });
+        if (typeof registerChart === 'function') registerChart(chart);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const saved = localStorage.getItem('agriflow_comm_view');
+    if (saved === 'card') switchView('card');
+    else if (saved === 'category') switchView('category');
+    colorizeBadges();
+    initCommodityCharts();
+    // Apply CSS custom properties for category group accent colors
+    document.querySelectorAll('.cat-group-block').forEach(el => {
+        el.style.setProperty('--cat-fg', el.dataset.fg);
+        el.style.setProperty('--cat-bg', el.dataset.bg);
+    });
+    // Apply arrival share bar widths from data attribute
+    document.querySelectorAll('.comm-share-fill').forEach(el => {
+        el.style.width = (el.dataset.pct || 0) + '%';
+    });
+    // Apply ML confidence bar widths from data attribute
+    document.querySelectorAll('.ml-conf-bar-fill').forEach(el => {
+        el.style.width = (el.dataset.confidence || 0) + '%';
+    });
+});
+</script>
+{% endblock %}

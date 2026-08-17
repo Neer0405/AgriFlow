@@ -1,0 +1,335 @@
+{% extends 'base.html' %}
+{% load static %}
+
+
+{% block content %}
+<style>
+    .premium-tooltip {
+        background: var(--bg-card) !important;
+        border: 1px solid var(--border-color) !important;
+        border-radius: var(--radius-md) !important;
+        box-shadow: 0 10px 20px -3px rgba(0, 0, 0, 0.1) !important;
+        color: var(--text-primary) !important;
+        padding: 8px 12px !important;
+        font-family: 'Outfit', sans-serif !important;
+        font-size: 0.85rem !important;
+        pointer-events: none !important;
+    }
+    .premium-tooltip::before { display: none !important; }
+
+    /* Gainers/Losers bar */
+    .performer-bar-bg {
+        flex-grow: 1;
+        height: 5px;
+        background: var(--border-color);
+        border-radius: 4px;
+        overflow: hidden;
+    }
+    .performer-bar-fill {
+        height: 100%;
+        border-radius: 4px;
+        transition: width 0.7s ease;
+    }
+</style>
+
+<!-- WELCOME BANNER -->
+<section class="welcome-banner animate-in">
+    <div class="welcome-title-wrapper">
+        <h1 data-i18n="Welcome to AgriFlow">Welcome to AgriFlow 👋</h1>
+        <p data-i18n="Gujarat Agricultural Market Intelligence Dashboard">Gujarat Agricultural Market Intelligence Dashboard</p>
+    </div>
+    <div class="welcome-controls">
+        <div class="date-badge">
+            <i class="fa-regular fa-calendar-days"></i>
+            <span class="date-translate">{{ latest_date|date:"d F Y" }}</span>
+        </div>
+        <a href="{% url 'commodities' %}" class="btn-secondary" style="font-size:0.82rem;padding:0.5rem 0.9rem;">
+            <i class="fa-solid fa-wheat-awn"></i> <span data-i18n="Commodities">Commodities</span>
+        </a>
+        <a href="{% url 'analytics' %}" class="btn-secondary" style="font-size:0.82rem;padding:0.5rem 0.9rem;">
+            <i class="fa-solid fa-chart-line"></i> <span data-i18n="Analytics">Analytics</span>
+        </a>
+    </div>
+</section>
+
+<!-- LIVE PRICE TICKER -->
+{% if ticker_items %}
+<section class="ticker-banner">
+    <div class="ticker-title">
+        <span class="ticker-live-dot"></span>
+        <span data-i18n="Live Prices">Live Prices</span>
+    </div>
+    <div class="ticker-content">
+        <div class="ticker-track">
+            {% for item in ticker_items %}
+                <a href="{% url 'commodity_detail' %}?name={{ item.name|urlencode }}&date={{ latest_date|date:'Y-m-d' }}" class="ticker-item" style="text-decoration:none;color:inherit;">
+                    <span class="ticker-comm-name" data-translate>{{ item.name }}</span>
+                    <span class="ticker-comm-price" data-price-qtl="{{ item.price|floatformat:0 }}">₹{{ item.price|floatformat:0 }}</span>
+                    <span class="ticker-comm-trend {% if item.change >= 0 %}trend-up{% else %}trend-down{% endif %}">
+                        {% if item.change >= 0 %}+{% endif %}{{ item.change|floatformat:1 }}%
+                    </span>
+                </a>
+            {% endfor %}
+            {# Duplicate for seamless loop #}
+            {% for item in ticker_items %}
+                <a href="{% url 'commodity_detail' %}?name={{ item.name|urlencode }}&date={{ latest_date|date:'Y-m-d' }}" class="ticker-item" style="text-decoration:none;color:inherit;">
+                    <span class="ticker-comm-name" data-translate>{{ item.name }}</span>
+                    <span class="ticker-comm-price" data-price-qtl="{{ item.price|floatformat:0 }}">₹{{ item.price|floatformat:0 }}</span>
+                    <span class="ticker-comm-trend {% if item.change >= 0 %}trend-up{% else %}trend-down{% endif %}">
+                        {% if item.change >= 0 %}+{% endif %}{{ item.change|floatformat:1 }}%
+                    </span>
+                </a>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- METRIC CARDS -->
+<section class="metrics-grid">
+
+    <!-- Card 1: Active Markets -->
+    <div class="metric-card" style="--accent-color:#10b981; --accent-light:rgba(16,185,129,0.1);">
+        <div class="metric-header">
+            <span class="metric-title" data-i18n="Active Markets">Active Markets</span>
+            <div class="metric-icon-bg">
+                <i class="fa-solid fa-shop"></i>
+            </div>
+        </div>
+        <div class="metric-value-container">
+            <span class="metric-value">{{ active_markets }}</span>
+            <span class="metric-unit" style="font-size:1rem; color:var(--text-muted);">/ {{ total_markets }}</span>
+        </div>
+        <div style="height:1px; background:var(--border-color); margin:0.1rem 0;"></div>
+        <div class="metric-trend {% if diff_markets_raw >= 0 %}trend-up{% else %}trend-down{% endif %}">
+            <i class="fa-solid {% if diff_markets_raw >= 0 %}fa-arrow-trend-up{% else %}fa-arrow-trend-down{% endif %}"></i>
+            {{ diff_markets }}
+        </div>
+        <div class="metric-footer-text" data-i18n="compared to yesterday">compared to yesterday</div>
+    </div>
+
+    <!-- Card 2: Total Commodities -->
+    <div class="metric-card" style="--accent-color:#3b82f6; --accent-light:rgba(59,130,246,0.1);">
+        <div class="metric-header">
+            <span class="metric-title" data-i18n="Total Commodities">Total Commodities</span>
+            <div class="metric-icon-bg">
+                <i class="fa-solid fa-wheat-awn"></i>
+            </div>
+        </div>
+        <div class="metric-value-container">
+            <span class="metric-value">{{ total_commodities }}</span>
+        </div>
+        <div style="height:1px; background:var(--border-color); margin:0.1rem 0;"></div>
+        <div class="metric-trend {% if diff_commodities_raw >= 0 %}trend-up{% else %}trend-down{% endif %}">
+            <i class="fa-solid {% if diff_commodities_raw >= 0 %}fa-arrow-trend-up{% else %}fa-arrow-trend-down{% endif %}"></i>
+            {{ diff_commodities }}
+        </div>
+        <div class="metric-footer-text" data-i18n="compared to yesterday">compared to yesterday</div>
+    </div>
+
+    <!-- Card 3: Total Arrivals -->
+    <div class="metric-card" style="--accent-color:#f59e0b; --accent-light:rgba(245,158,11,0.1);">
+        <div class="metric-header">
+            <span class="metric-title" data-i18n="Total Arrivals">Total Arrivals</span>
+            <div class="metric-icon-bg">
+                <i class="fa-solid fa-truck-ramp-box"></i>
+            </div>
+        </div>
+        <div class="metric-value-container">
+            <span class="metric-value">{{ total_arrival|floatformat:1 }}</span>
+            <span class="metric-unit">MT</span>
+        </div>
+        <div style="height:1px; background:var(--border-color); margin:0.1rem 0;"></div>
+        <div class="metric-trend {% if pct_arrival_raw >= 0 %}trend-up{% else %}trend-down{% endif %}">
+            <i class="fa-solid {% if pct_arrival_raw >= 0 %}fa-arrow-trend-up{% else %}fa-arrow-trend-down{% endif %}"></i>
+            {{ pct_arrival }}
+        </div>
+        <div class="metric-footer-text" data-i18n="compared to yesterday">compared to yesterday</div>
+    </div>
+
+    <!-- Card 4: Avg Modal Price -->
+    <div class="metric-card" style="--accent-color:#8b5cf6; --accent-light:rgba(139,92,246,0.1);">
+        <div class="metric-header">
+            <span class="metric-title" data-i18n="Average Modal Price">Average Modal Price</span>
+            <div class="metric-icon-bg">
+                <i class="fa-solid fa-indian-rupee-sign"></i>
+            </div>
+        </div>
+        <div class="metric-value-container">
+            <span class="metric-value" data-price-qtl="{{ avg_modal_price|floatformat:0 }}">₹{{ avg_modal_price|floatformat:0 }}</span>
+            <span class="metric-unit" data-unit-label>/Qtl</span>
+        </div>
+        <div style="height:1px; background:var(--border-color); margin:0.1rem 0;"></div>
+        <div class="metric-trend {% if pct_price_raw >= 0 %}trend-up{% else %}trend-down{% endif %}">
+            <i class="fa-solid {% if pct_price_raw >= 0 %}fa-arrow-trend-up{% else %}fa-arrow-trend-down{% endif %}"></i>
+            {{ pct_price }}
+        </div>
+        <div class="metric-footer-text" data-i18n="compared to yesterday">compared to yesterday</div>
+    </div>
+
+</section>
+
+
+<!-- CHARTS GRID -->
+<section class="charts-grid">
+    <!-- Chart 1: Modal Price Trend -->
+    <div class="chart-card">
+        <div class="chart-header">
+            <span class="chart-title" data-i18n="Modal Price Trend (7 Days)">Modal Price Trend (7 Days)</span>
+            <select id="commoditySelect" class="chart-select">
+                {% for commodity in commodities_list %}
+                    <option value="{{ commodity.name }}" {% if commodity.name == "Castor Seed" %}selected{% endif %}>{{ commodity.name }}</option>
+                {% empty %}
+                    <option value="Castor Seed">Castor Seed</option>
+                {% endfor %}
+            </select>
+        </div>
+        <!-- Price Stats Bar -->
+        <div class="chart-stats-bar">
+            <div class="chart-stat-item">
+                <span class="chart-stat-label" data-i18n="7-Day High:">7-Day High:</span>
+                <span class="chart-stat-value" id="trendMaxPrice">—</span>
+            </div>
+            <div class="chart-stat-item">
+                <span class="chart-stat-label" data-i18n="7-Day Low:">7-Day Low:</span>
+                <span class="chart-stat-value" id="trendMinPrice">—</span>
+            </div>
+            <div class="chart-stat-item">
+                <span class="chart-stat-label" data-i18n="Trend Change:">Trend Change:</span>
+                <span class="chart-stat-value" id="trendChangePct">—</span>
+            </div>
+        </div>
+        <div class="chart-body">
+            <canvas id="modalPriceTrend"></canvas>
+        </div>
+    </div>
+
+    <!-- Chart 2: Gujarat District Heatmap -->
+    <div class="chart-card">
+        <div class="chart-header">
+            <span class="chart-title" data-i18n="Gujarat District Arrivals Heatmap (MT)">Gujarat District Arrivals Heatmap (MT)</span>
+        </div>
+        <div class="chart-body" style="padding: 0; position: relative;">
+            <div id="gujaratMap" style="width: 100%; height: 350px; background-color: var(--bg-card);"></div>
+        </div>
+    </div>
+</section>
+
+<!-- MARKET INSIGHTS -->
+<section style="display: flex; flex-direction: column; gap: 0.5rem;">
+    <h2 class="section-title" data-i18n="Market Insights">Market Insights</h2>
+    <div class="insights-grid">
+        <div class="insight-card">
+            <span class="insight-title" data-i18n="Highest Price Today">Highest Price Today</span>
+            <span class="insight-value" style="color: var(--info);">
+                <span data-price-qtl="{{ highest_tx.modal_price|floatformat:0 }}">₹{{ highest_tx.modal_price|floatformat:0 }}</span>
+                <span style="font-size: 0.65rem; font-weight:500;" data-unit-label>/Qtl</span>
+            </span>
+            <span class="insight-label" data-translate>{{ highest_tx.market.name }}</span>
+        </div>
+        <div class="insight-card">
+            <span class="insight-title" data-i18n="Lowest Price Today">Lowest Price Today</span>
+            <span class="insight-value" style="color: var(--danger);">
+                <span data-price-qtl="{{ lowest_tx.modal_price|floatformat:0 }}">₹{{ lowest_tx.modal_price|floatformat:0 }}</span>
+                <span style="font-size: 0.65rem; font-weight:500;" data-unit-label>/Qtl</span>
+            </span>
+            <span class="insight-label" data-translate>{{ lowest_tx.market.name }}</span>
+        </div>
+        <div class="insight-card">
+            <span class="insight-title" data-i18n="Highest Arrival">Highest Arrival</span>
+            <span class="insight-value" style="color: var(--primary);">
+                {{ highest_arrival|floatformat:1 }} <span style="font-size: 0.65rem; font-weight:500;">MT</span>
+            </span>
+            <span class="insight-label" data-translate>{{ highest_tx.market.name }}</span>
+        </div>
+        <div class="insight-card">
+            <span class="insight-title" data-i18n="Top Commodity">Top Commodity</span>
+            <span class="insight-value" style="color: var(--warning); font-size:1rem;" data-translate>{{ top_commodity }}</span>
+            <span class="insight-label" data-i18n="By Arrival Quantity">By Arrival Quantity</span>
+        </div>
+        <div class="insight-card">
+            <span class="insight-title" data-i18n="Top Market">Top Market</span>
+            <span class="insight-value" style="color: var(--info); font-size: 1rem;" data-translate>{{ top_market }}</span>
+            <span class="insight-label" data-i18n="By Arrival Quantity">By Arrival Quantity</span>
+        </div>
+        <div class="insight-card">
+            <span class="insight-title" data-i18n="Average Arrival">Average Arrival</span>
+            <span class="insight-value" style="color: var(--primary);">
+                {{ avg_arrival_per_market|floatformat:2 }} <span style="font-size: 0.65rem; font-weight:500;">MT</span>
+            </span>
+            <span class="insight-label" data-i18n="Per Active Market">Per Active Market</span>
+        </div>
+    </div>
+</section>
+
+<!-- DAILY MARKET PERFORMERS -->
+<section style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
+    <!-- Gainers -->
+    <div class="chart-card" style="padding: 1.35rem;">
+        <h3 style="font-size: 0.95rem; font-family: var(--font-heading); font-weight: 700; color: var(--primary); display: flex; align-items: center; gap: 0.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 0.85rem;">
+            <i class="fa-solid fa-circle-arrow-up"></i>
+            <span data-i18n="Top Price Gainers Today">Top Price Gainers Today</span>
+        </h3>
+        <div style="display: flex; flex-direction: column; gap: 0.7rem;">
+            {% for g in gainers %}
+                <div style="display: flex; align-items: center; gap: 0.65rem; font-size: 0.83rem;">
+                    <a href="{% url 'commodity_detail' %}?name={{ g.name|urlencode }}&date={{ latest_date|date:'Y-m-d' }}"
+                       style="font-weight: 700; color: var(--text-primary); text-decoration: none; min-width: 110px; transition: color 0.15s;"
+                       onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-primary)'"
+                       data-translate>{{ g.name }}</a>
+                    <div class="performer-bar-bg">
+                        <div class="performer-bar-fill" data-width="{{ g.change|floatformat:0 }}" style="background: linear-gradient(90deg, var(--primary), var(--primary-dark)); max-width: 100%;"></div>
+                    </div>
+                    <span style="color: var(--text-secondary); font-size: 0.78rem; white-space: nowrap;">
+                        <span data-price-qtl="{{ g.price|floatformat:0 }}">₹{{ g.price|floatformat:0 }}</span><span data-unit-label></span>
+                    </span>
+                    <span style="background: rgba(16,185,129,0.12); color: var(--primary); padding: 0.18rem 0.5rem; border-radius: 50px; font-size: 0.72rem; font-weight: 800; white-space: nowrap;">
+                        +{{ g.change|floatformat:1 }}%
+                    </span>
+                </div>
+            {% empty %}
+                <span style="font-size: 0.85rem; color: var(--text-secondary);" data-i18n="No gainers data available today.">No gainers data available today.</span>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Losers -->
+    <div class="chart-card" style="padding: 1.35rem;">
+        <h3 style="font-size: 0.95rem; font-family: var(--font-heading); font-weight: 700; color: var(--danger); display: flex; align-items: center; gap: 0.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 0.85rem;">
+            <i class="fa-solid fa-circle-arrow-down"></i>
+            <span data-i18n="Top Price Losers Today">Top Price Losers Today</span>
+        </h3>
+        <div style="display: flex; flex-direction: column; gap: 0.7rem;">
+            {% for l in losers %}
+                <div style="display: flex; align-items: center; gap: 0.65rem; font-size: 0.83rem;">
+                    <a href="{% url 'commodity_detail' %}?name={{ l.name|urlencode }}&date={{ latest_date|date:'Y-m-d' }}"
+                       style="font-weight: 700; color: var(--text-primary); text-decoration: none; min-width: 110px; transition: color 0.15s;"
+                       onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--text-primary)'"
+                       data-translate>{{ l.name }}</a>
+                    <div class="performer-bar-bg">
+                        <div class="performer-bar-fill" data-width="{{ l.change|floatformat:0|slice:'1:' }}" style="background: linear-gradient(90deg, var(--danger), #b91c1c); max-width: 100%;"></div>
+                    </div>
+                    <span style="color: var(--text-secondary); font-size: 0.78rem; white-space: nowrap;">
+                        <span data-price-qtl="{{ l.price|floatformat:0 }}">₹{{ l.price|floatformat:0 }}</span><span data-unit-label></span>
+                    </span>
+                    <span style="background: rgba(239,68,68,0.12); color: var(--danger); padding: 0.18rem 0.5rem; border-radius: 50px; font-size: 0.72rem; font-weight: 800; white-space: nowrap;">
+                        {{ l.change|floatformat:1 }}%
+                    </span>
+                </div>
+            {% empty %}
+                <span style="font-size: 0.85rem; color: var(--text-secondary);" data-i18n="No losers data available today.">No losers data available today.</span>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.performer-bar-fill[data-width]').forEach(el => {
+        el.style.width = (el.dataset.width || 0) + '%';
+    });
+});
+</script>
+
+{% endblock %}

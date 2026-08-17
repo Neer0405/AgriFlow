@@ -1,0 +1,187 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AgriFlow{% endblock %}</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2310b981'><path d='M21 3C21 3 15.67 3 11.23 7.44C7.54 11.13 6 15 6 15L8 17C8 17 11.87 15.46 15.56 11.77C20 7.33 21 3 21 3ZM6 17H3V20C3 20.55 3.45 21 4 21H6C6.55 21 7 20.55 7 20V18L6 17Z'/></svg>">
+
+    <!-- CDNs: FontAwesome Icons and Chart.js -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Leaflet Map CDNs -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=2.6">
+    <style>
+        /* Force hide Leaflet logo/attribution link */
+        .leaflet-control-attribution,
+        .leaflet-attribution-flag,
+        .leaflet-container .leaflet-control-attribution {
+            display: none !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+    </style>
+    <script>
+        (function() {
+            if (localStorage.getItem('agriflow_dark') === 'true') {
+                document.documentElement.classList.add('dark-theme');
+            }
+        })();
+    </script>
+</head>
+<body>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <div class="logo-container">
+            <div class="logo-icon">
+                <i class="fa-solid fa-leaf"></i>
+            </div>
+            <div>
+                <span class="logo-text">AgriFlow</span>
+                <span class="logo-subtitle" data-i18n="Agriculture Intelligence">Agriculture Intelligence</span>
+            </div>
+        </div>
+
+        <nav class="nav-menu-container" style="flex-grow: 1; display: flex; flex-direction: column;">
+            <p class="nav-section-label" data-i18n="MAIN">MAIN</p>
+            <ul class="nav-menu">
+                {% with request.resolver_match.url_name as url_name %}
+                <li class="nav-item {% if url_name == 'dashboard' %}active{% endif %}">
+                    <a href="{% url 'dashboard' %}">
+                        <i class="fa-solid fa-chart-pie"></i> <span data-i18n="Dashboard">Dashboard</span>
+                    </a>
+                </li>
+                <li class="nav-item {% if url_name == 'markets' %}active{% endif %}">
+                    <a href="{% url 'markets' %}">
+                        <i class="fa-solid fa-shop"></i> <span data-i18n="Markets">Markets</span>
+                    </a>
+                </li>
+                <li class="nav-item {% if url_name == 'commodities' or url_name == 'commodity_detail' %}active{% endif %}">
+                    <a href="{% url 'commodities' %}">
+                        <i class="fa-solid fa-wheat-awn"></i> <span data-i18n="Commodities">Commodities</span>
+                    </a>
+                </li>
+                <li class="nav-item {% if url_name == 'analytics' %}active{% endif %}">
+                    <a href="{% url 'analytics' %}">
+                        <i class="fa-solid fa-chart-line"></i> <span data-i18n="Analytics">Analytics</span>
+                    </a>
+                </li>
+                {% endwith %}
+            </ul>
+            <p class="nav-section-label" style="margin-top: 0.85rem;" data-i18n="SYSTEM">SYSTEM</p>
+            <ul class="nav-menu" style="flex-grow: 0;">
+                {% with request.resolver_match.url_name as url_name %}
+                <li class="nav-item {% if url_name == 'settings' %}active{% endif %}">
+                    <a href="{% url 'settings' %}">
+                        <i class="fa-solid fa-sliders"></i> <span data-i18n="Settings">Settings</span>
+                    </a>
+                </li>
+                {% endwith %}
+            </ul>
+        </nav>
+
+    </aside>
+
+    <!-- MAIN BODY -->
+    <main class="main-content">
+        <!-- HEADER -->
+        <header class="header">
+            <div style="position:relative;">
+                <div class="search-container" id="headerSearchTrigger" style="cursor:pointer;" onclick="openSearch()">
+                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                    <div class="search-input" style="pointer-events:none; display:flex; align-items:center; color:var(--text-muted);">
+                        <span data-i18n="Search commodities, markets...">Search commodities, markets...</span>
+                    </div>
+                    <span class="search-kbd">Ctrl+K</span>
+                </div>
+            </div>
+            <div class="header-right" style="display:flex; align-items:center; gap:0.75rem;">
+                <!-- Dark Mode Toggle Button -->
+                <button class="header-action-btn" id="headerDarkModeBtn" onclick="setDarkMode()" title="Toggle Dark Mode" style="background:var(--bg-card); border:1.5px solid var(--border-color); color:var(--text-primary); width:36px; height:36px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; transition:all 0.2s; font-size:0.95rem;">
+                    <i class="fa-solid fa-moon"></i>
+                </button>
+                <!-- Live Clock -->
+                <div class="header-clock">
+                    <i class="fa-regular fa-clock"></i>
+                    <span id="clockTime">--:--</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- PAGE CONTENT -->
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Global Toast Notification Container -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- Global Search Overlay -->
+    <div class="search-overlay" id="searchOverlay" onclick="closeSearchOnBackdrop(event)">
+        <div class="search-modal">
+            <div class="search-modal-header">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" class="search-modal-input" id="globalSearchInput"
+                       placeholder="Search commodities, markets, districts..." data-i18n-placeholder="Search commodities, markets, districts..." autocomplete="off">
+                <span class="search-modal-close" style="cursor:pointer;" onclick="closeSearch()">ESC</span>
+            </div>
+            <div class="search-results" id="searchResults">
+                <div class="search-no-results">
+                    <i class="fa-solid fa-compass" style="font-size:1.5rem;color:var(--text-muted);display:block;margin-bottom:0.5rem;"></i>
+                    <span data-i18n="Type to search commodities and markets...">Type to search commodities and markets...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Theme and chart initialization -->
+    <script src="{% static 'js/dashboard.js' %}?v=22.0"></script>
+
+    <script>
+        // Sidebar button state helpers — called after applyLanguage/applyWeightUnit
+        function updateSidebarLangBtns(lang) {
+            const btnEn = document.getElementById('sidebarLangEn');
+            const btnGu = document.getElementById('sidebarLangGu');
+            if (btnEn) btnEn.classList.toggle('active', lang === 'en');
+            if (btnGu) btnGu.classList.toggle('active', lang === 'gu');
+            // Sync settings page lang toggle if present
+            const settingsLangToggle = document.getElementById('langToggle');
+            if (settingsLangToggle) {
+                settingsLangToggle.querySelectorAll('.toggle-btn').forEach(function(b) {
+                    b.classList.toggle('active', b.getAttribute('data-val') === lang);
+                });
+            }
+        }
+        function updateSidebarUnitBtns(unit) {
+            const btnQtl = document.getElementById('sidebarUnitQtl');
+            const btn20kg = document.getElementById('sidebarUnit20kg');
+            if (btnQtl) btnQtl.classList.toggle('active', unit === 'qtl');
+            if (btn20kg) btn20kg.classList.toggle('active', unit === '20kg');
+            // Sync settings page unit toggle if present
+            const settingsUnitToggle = document.getElementById('unitToggle');
+            if (settingsUnitToggle) {
+                settingsUnitToggle.querySelectorAll('.toggle-btn').forEach(function(b) {
+                    b.classList.toggle('active', b.getAttribute('data-val') === unit);
+                });
+            }
+        }
+
+        // Sync sidebar button active states after initI18n loads saved preferences
+        document.addEventListener('DOMContentLoaded', function() {
+            const savedLang = localStorage.getItem('agriflow_lang') || 'en';
+            const savedUnit = localStorage.getItem('agriflow_unit') || 'qtl';
+            updateSidebarLangBtns(savedLang);
+            updateSidebarUnitBtns(savedUnit);
+        });
+    </script>
+</body>
+</html>

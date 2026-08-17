@@ -1,0 +1,635 @@
+{% extends 'base.html' %}
+{% load static %}
+
+
+{% block content %}
+<style>
+    .ml-bg-up { background: rgba(16, 185, 129, 0.06); }
+    .ml-bg-down { background: rgba(239, 68, 68, 0.06); }
+    .ml-bg-neutral { background: rgba(139, 92, 246, 0.04); }
+
+    .ml-color-up { color: var(--success); }
+    .ml-color-down { color: var(--danger); }
+    .ml-color-neutral { color: #8b5cf6; }
+
+    .ml-conf-high { background: linear-gradient(90deg, #10b981, #34d399); }
+    .ml-conf-med { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .ml-conf-low { background: linear-gradient(90deg, #ef4444, #f87171); }
+</style>
+<!-- BREADCRUMBS -->
+<nav style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.25rem; display: flex; align-items:center; gap:0.4rem; justify-content: space-between;">
+    <div style="display:flex; align-items:center; gap:0.4rem;">
+        <a href="{% url 'dashboard' %}" style="color:var(--text-secondary); transition:color 0.15s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'" data-i18n="Dashboard">Dashboard</a>
+        <i class="fa-solid fa-chevron-right" style="font-size:0.6rem; color:var(--text-muted);"></i>
+        <a href="{% url 'commodities' %}" style="color:var(--text-secondary); transition:color 0.15s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'" data-i18n="Commodities">Commodities</a>
+        <i class="fa-solid fa-chevron-right" style="font-size:0.6rem; color:var(--text-muted);"></i>
+        <span style="color: var(--primary); font-weight: 600;" data-translate>{{ commodity_name }}</span>
+    </div>
+</nav>
+
+<!-- HEADER ROW -->
+<div class="table-header-row" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; box-shadow: var(--card-shadow); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+    <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <span style="font-size: 1.5rem; display: flex; align-items: center;">
+            {{ icon_html|safe }}
+        </span>
+        <div>
+            <h1 class="section-title" style="margin-bottom: 0.15rem; font-size: 1.4rem;">
+                <span data-translate>{{ commodity_name }}</span>
+                <span class="badge badge-info" style="font-size: 0.75rem; padding: 0.2rem 0.5rem; font-weight: 600; vertical-align: middle; margin-left: 0.5rem;" data-translate>{{ category }}</span>
+            </h1>
+            <p style="color: var(--text-secondary); font-size: 0.85rem; margin: 0;"><span data-i18n="Commodity Report for">Commodity Report for</span> <span class="date-translate">{{ target_date_obj|date:"d F Y" }}</span></p>
+        </div>
+    </div>
+    
+    <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <!-- Date Selector Dropdown -->
+        <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 600;" data-i18n="Change Date:">Change Date:</span>
+        <select class="table-select" style="min-width: 140px;" onchange="location = this.value;">
+            {% for dt in past_dates %}
+                <option value="?name={{ commodity_name|urlencode }}&date={{ dt.str }}" {% if selected_date == dt.str %}selected{% endif %}>
+                    {{ dt.display }}
+                </option>
+            {% endfor %}
+        </select>
+        
+        <a href="{% url 'commodities' %}" class="btn-secondary" style="padding: 0.45rem 1rem; display: inline-flex; align-items: center; gap: 0.5rem; text-decoration: none; font-size: 0.85rem; border-radius: 8px;">
+            <i class="fa-solid fa-arrow-left"></i> <span data-i18n="Back to Commodities">Back</span>
+        </a>
+    </div>
+</div>
+
+<!-- METRIC CARDS -->
+<section class="metrics-grid" style="margin-bottom: 1.5rem;">
+    <!-- Card 1: Total Arrivals -->
+    <div class="metric-card" style="--accent-color: var(--primary); --accent-light: rgba(16, 185, 129, 0.1);">
+        <div class="metric-header">
+            {% if selected_date == past_dates.0.str %}
+                <span class="metric-title" data-i18n="Total Arrivals Today">Total Arrivals Today</span>
+            {% else %}
+                <span class="metric-title"><span data-i18n="Total Arrivals">Total Arrivals</span> (<span class="date-translate">{{ target_date_obj|date:"d M Y" }}</span>)</span>
+            {% endif %}
+            <div class="metric-icon-bg">
+                <i class="fa-solid fa-truck-ramp-box"></i>
+            </div>
+        </div>
+        <div class="metric-value-container">
+            <span class="metric-value">{{ total_arrival|floatformat:2 }}</span>
+            <span class="metric-unit">MT</span>
+        </div>
+        <div class="metric-footer-text">
+            <span data-i18n="Arrived across">Arrived across</span> {{ market_count }} <span data-i18n="APMC markets">markets</span>
+        </div>
+    </div>
+
+    <!-- Card 2: Weighted Average Price -->
+    <div class="metric-card" style="--accent-color: var(--secondary); --accent-light: rgba(59, 130, 246, 0.1);">
+        <div class="metric-header">
+            <span class="metric-title" data-i18n="Weighted Avg Price">Weighted Avg Price</span>
+            <div class="metric-icon-bg">
+                <i class="fa-solid fa-indian-rupee-sign"></i>
+            </div>
+        </div>
+        <div class="metric-value-container">
+            <span class="metric-value" data-price-qtl="{{ avg_price|floatformat:0 }}">₹{{ avg_price|floatformat:0 }}</span>
+            <span class="metric-unit" data-unit-label>/Qtl</span>
+        </div>
+        <div class="metric-footer-text">
+            <span data-i18n="Calculated state-wide">Calculated state-wide</span>
+        </div>
+    </div>
+
+    <!-- Card 3: Lowest Price -->
+    <div class="metric-card" style="--accent-color: var(--danger); --accent-light: rgba(239, 68, 68, 0.1);">
+        <div class="metric-header">
+            {% if selected_date == past_dates.0.str %}
+                <span class="metric-title" data-i18n="Lowest Price Today">Lowest Price Today</span>
+            {% else %}
+                <span class="metric-title"><span data-i18n="Lowest Price">Lowest Price</span> (<span class="date-translate">{{ target_date_obj|date:"d M Y" }}</span>)</span>
+            {% endif %}
+            <div class="metric-icon-bg">
+                <i class="fa-solid fa-arrow-down-long"></i>
+            </div>
+        </div>
+        <div class="metric-value-container">
+            <span class="metric-value" data-price-qtl="{{ lowest_tx.min_price|floatformat:0 }}">₹{{ lowest_tx.min_price|floatformat:0 }}</span>
+            <span class="metric-unit" data-unit-label>/Qtl</span>
+        </div>
+        <div class="metric-footer-text" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ lowest_tx.market }}">
+            {% if lowest_tx %}
+                <span data-i18n="At">At</span> <strong data-translate>{{ lowest_tx.market }}</strong>
+            {% else %}
+                -
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Card 4: Highest Price -->
+    <div class="metric-card" style="--accent-color: var(--warning); --accent-light: rgba(245, 158, 11, 0.1);">
+        <div class="metric-header">
+            {% if selected_date == past_dates.0.str %}
+                <span class="metric-title" data-i18n="Highest Price Today">Highest Price Today</span>
+            {% else %}
+                <span class="metric-title"><span data-i18n="Highest Price">Highest Price</span> (<span class="date-translate">{{ target_date_obj|date:"d M Y" }}</span>)</span>
+            {% endif %}
+            <div class="metric-icon-bg">
+                <i class="fa-solid fa-arrow-up-long"></i>
+            </div>
+        </div>
+        <div class="metric-value-container">
+            <span class="metric-value" data-price-qtl="{{ highest_tx.max_price|floatformat:0 }}">₹{{ highest_tx.max_price|floatformat:0 }}</span>
+            <span class="metric-unit" data-unit-label>/Qtl</span>
+        </div>
+        <div class="metric-footer-text" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ highest_tx.market }}">
+            {% if highest_tx %}
+                <span data-i18n="At">At</span> <strong data-translate>{{ highest_tx.market }}</strong>
+            {% else %}
+                -
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<!-- PRICE RANGE GAUGE -->
+{% if lowest_tx and highest_tx %}
+<div class="chart-card" style="padding: 1.35rem; margin-bottom: 0;">
+    <div class="chart-header" style="margin-bottom: 0.5rem;">
+        <span class="chart-title" data-i18n="Price Range Gauge">Price Range Gauge</span>
+        <span style="font-size: 0.78rem; color: var(--text-secondary);" data-i18n="Min / Avg / Max for today">Min / Avg / Max for today</span>
+    </div>
+    <div class="price-gauge-container">
+        <div class="price-gauge-track">
+            <div class="price-gauge-fill"></div>
+            {% if lowest_tx.min_price and highest_tx.max_price and avg_price %}
+                {% widthratio avg_price highest_tx.max_price 100 as gauge_pos %}
+                <div class="price-gauge-marker" data-pos="{{ gauge_pos }}"></div>
+            {% endif %}
+        </div>
+        <div class="price-gauge-labels">
+            <span style="color: var(--danger);"><i class="fa-solid fa-arrow-down" style="font-size:0.55rem;"></i> <span data-price-qtl="{{ lowest_tx.min_price|floatformat:0 }}">₹{{ lowest_tx.min_price|floatformat:0 }}</span></span>
+            <span style="color: var(--primary); font-weight: 700;"><span data-i18n="Avg">Avg</span> <span data-price-qtl="{{ avg_price|floatformat:0 }}">₹{{ avg_price|floatformat:0 }}</span></span>
+            <span style="color: var(--primary);"><i class="fa-solid fa-arrow-up" style="font-size:0.55rem;"></i> <span data-price-qtl="{{ highest_tx.max_price|floatformat:0 }}">₹{{ highest_tx.max_price|floatformat:0 }}</span></span>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- ═══════════════════════════════════════════════════════════════
+     ML AI PRICE PREDICTION CARD
+     ═══════════════════════════════════════════════════════════════ -->
+{% if ml_prediction %}
+<div class="chart-card" id="mlPredictionCard" style="padding:0; overflow:hidden; position:relative; margin-top:1.5rem;">
+
+    {# ── Gradient accent bar at top ── #}
+    <div style="height:3px; background:linear-gradient(90deg,var(--primary),#a78bfa,var(--secondary)); border-radius:var(--radius-lg) var(--radius-lg) 0 0;"></div>
+
+    <div style="padding:1.35rem 1.5rem;">
+
+        {# ── Header ── #}
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1.1rem; gap:1rem; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:0.6rem;">
+                <div style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,var(--primary-light),rgba(139,92,246,0.15)); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                    <i class="fa-solid fa-robot" style="font-size:0.85rem; color:var(--primary);"></i>
+                </div>
+                <div>
+                    <div style="font-weight:700; font-size:0.95rem; color:var(--text-primary); font-family:var(--font-heading);" data-i18n="AI Price Prediction">AI Price Prediction</div>
+                    <div style="font-size:0.7rem; color:var(--text-muted);" data-i18n="Next Trading Day Forecast">Next Trading Day Forecast</div>
+                </div>
+            </div>
+            <div style="font-size:0.7rem; color:var(--text-muted); background:var(--bg-primary); border:1px solid var(--border-color); border-radius:999px; padding:0.25rem 0.75rem; display:flex; align-items:center; gap:0.35rem; white-space:nowrap;">
+                <i class="fa-solid fa-database" style="font-size:0.6rem;"></i>
+                {% if ml_prediction.data_points %}{{ ml_prediction.data_points }} <span data-i18n="trading days used">trading days used</span>{% else %}<span data-i18n="Insufficient data">Insufficient data</span>{% endif %}
+            </div>
+        </div>
+
+        {% if ml_prediction.predicted_price and not ml_prediction.error %}
+        {# ══════════════ PREDICTION DATA ══════════════ #}
+        <div style="display:grid; grid-template-columns: 1fr 1px 1fr 1px 1fr; gap:0; background:var(--bg-primary); border-radius:var(--radius-md); overflow:hidden; margin-bottom:1.1rem;">
+
+            {# Current Price #}
+            <div style="padding:1rem 1.25rem; text-align:center;">
+                <div style="font-size:0.65rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); margin-bottom:0.3rem;" data-i18n="Current Price">Current Price</div>
+                <div style="font-family:var(--font-heading); font-size:1.4rem; font-weight:800; color:var(--text-primary); line-height:1;"><span data-price-qtl="{{ ml_prediction.current_price|floatformat:0 }}">₹{{ ml_prediction.current_price|floatformat:0 }}</span></div>
+                <div style="font-size:0.68rem; color:var(--text-muted); margin-top:0.2rem;" data-unit-label data-i18n="per Quintal">per Quintal</div>
+            </div>
+
+            {# Divider #}
+            <div style="background:var(--border-color);"></div>
+
+            {# Predicted Price #}
+            <div class="{% if ml_prediction.direction == 'up' %}ml-bg-up{% elif ml_prediction.direction == 'down' %}ml-bg-down{% else %}ml-bg-neutral{% endif %}" style="padding:1rem 1.25rem; text-align:center;">
+                <div style="font-size:0.65rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); margin-bottom:0.3rem;" data-i18n="Predicted Tomorrow">Predicted Tomorrow</div>
+                <div class="{% if ml_prediction.direction == 'up' %}ml-color-up{% elif ml_prediction.direction == 'down' %}ml-color-down{% else %}ml-color-neutral{% endif %}" style="font-family:var(--font-heading); font-size:1.4rem; font-weight:800; line-height:1;">
+                    <span data-price-qtl="{{ ml_prediction.predicted_price|floatformat:0 }}">₹{{ ml_prediction.predicted_price|floatformat:0 }}</span>
+                </div>
+                <div style="font-size:0.68rem; color:var(--text-muted); margin-top:0.2rem;" data-unit-label data-i18n="per Quintal">per Quintal</div>
+            </div>
+
+            {# Divider #}
+            <div style="background:var(--border-color);"></div>
+
+            {# Change % #}
+            <div style="padding:1rem 1.25rem; text-align:center;">
+                <div style="font-size:0.65rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); margin-bottom:0.3rem;" data-i18n="Expected Change">Expected Change</div>
+                <div class="{% if ml_prediction.change_pct > 0 %}ml-color-up{% elif ml_prediction.change_pct < 0 %}ml-color-down{% else %}ml-color-neutral{% endif %}" style="font-family:var(--font-heading); font-size:1.4rem; font-weight:800; line-height:1;">
+                    {% if ml_prediction.change_pct > 0 %}<i class="fa-solid fa-arrow-trend-up" style="font-size:0.95rem;"></i> +{{ ml_prediction.change_pct }}%
+                    {% elif ml_prediction.change_pct < 0 %}<i class="fa-solid fa-arrow-trend-down" style="font-size:0.95rem;"></i> {{ ml_prediction.change_pct }}%
+                    {% else %}<i class="fa-solid fa-minus" style="font-size:0.95rem;"></i> 0%{% endif %}
+                </div>
+                <div style="margin-top:0.4rem;">
+                    {% if ml_prediction.direction == 'up' %}
+                    <span style="display:inline-flex; align-items:center; gap:0.3rem; font-size:0.68rem; font-weight:700; color:#10b981; background:rgba(16,185,129,0.12); border-radius:999px; padding:0.2rem 0.6rem;">
+                        <i class="fa-solid fa-circle" style="font-size:0.35rem;"></i> <span data-i18n="Bullish">Bullish</span>
+                    </span>
+                    {% elif ml_prediction.direction == 'down' %}
+                    <span style="display:inline-flex; align-items:center; gap:0.3rem; font-size:0.68rem; font-weight:700; color:#ef4444; background:rgba(239,68,68,0.12); border-radius:999px; padding:0.2rem 0.6rem;">
+                        <i class="fa-solid fa-circle" style="font-size:0.35rem;"></i> <span data-i18n="Bearish">Bearish</span>
+                    </span>
+                    {% else %}
+                    <span style="display:inline-flex; align-items:center; gap:0.3rem; font-size:0.68rem; font-weight:700; color:#8b5cf6; background:rgba(139,92,246,0.12); border-radius:999px; padding:0.2rem 0.6rem;">
+                        <i class="fa-solid fa-circle" style="font-size:0.35rem;"></i> <span data-i18n="Neutral">Neutral</span>
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        {# ── Confidence & Model row ── #}
+        <div style="display:flex; align-items:center; gap:1.5rem; flex-wrap:wrap;">
+
+            {# Confidence bar #}
+            <div style="flex:1; min-width:160px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.3rem;">
+                    <span style="font-size:0.68rem; font-weight:600; color:var(--text-secondary);" data-i18n="Model Confidence">Model Confidence</span>
+                    <span style="font-size:0.75rem; font-weight:700; color:var(--primary);">{{ ml_prediction.confidence }}%</span>
+                </div>
+                <div style="height:6px; background:var(--bg-primary); border-radius:999px; overflow:hidden; border:1px solid var(--border-color);">
+                    <div class="detail-ml-conf-bar {% if ml_prediction.confidence >= 70 %}ml-conf-high{% elif ml_prediction.confidence >= 40 %}ml-conf-med{% else %}ml-conf-low{% endif %}" data-confidence="{{ ml_prediction.confidence }}" style="height:100%; border-radius:999px; transition:width 0.8s ease;"></div>
+                </div>
+            </div>
+
+            {# Model & RMSE chips #}
+            <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                <span style="font-size:0.68rem; font-weight:600; color:var(--text-secondary); background:var(--bg-primary); border:1px solid var(--border-color); border-radius:6px; padding:0.25rem 0.6rem; display:flex; align-items:center; gap:0.35rem;">
+                    <i class="fa-solid fa-microchip" style="font-size:0.55rem; color:var(--primary);"></i>
+                    {{ ml_prediction.model_name }}
+                </span>
+                {% if ml_prediction.rmse %}
+                <span style="font-size:0.68rem; font-weight:600; color:var(--text-muted); background:var(--bg-primary); border:1px solid var(--border-color); border-radius:6px; padding:0.25rem 0.6rem; display:flex; align-items:center; gap:0.35rem;" title="Root Mean Square Error — lower is better">
+                    <i class="fa-solid fa-bullseye" style="font-size:0.55rem;"></i>
+                    RMSE ₹{{ ml_prediction.rmse }}
+                </span>
+                {% endif %}
+            </div>
+        </div>
+
+        {% else %}
+        {# ══════════════ NOT ENOUGH DATA ══════════════ #}
+        <div style="display:flex; align-items:center; gap:0.75rem; padding:1rem; background:var(--bg-primary); border-radius:var(--radius-md); border:1px dashed var(--border-color);">
+            <i class="fa-solid fa-circle-info" style="font-size:1.1rem; color:var(--text-muted); flex-shrink:0;"></i>
+            <div>
+                <div style="font-size:0.82rem; font-weight:600; color:var(--text-secondary);" data-i18n="Prediction Unavailable">Prediction Unavailable</div>
+                <div style="font-size:0.72rem; color:var(--text-muted); margin-top:0.15rem;">
+                    {% if ml_prediction.error %}{{ ml_prediction.error }}{% else %}<span data-i18n="Not enough historical data to generate a reliable forecast.">Not enough historical data to generate a reliable forecast.</span>{% endif %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {# ── Disclaimer ── #}
+        <div style="margin-top:0.85rem; font-size:0.62rem; color:var(--text-muted); display:flex; align-items:flex-start; gap:0.4rem; line-height:1.4; border-top:1px solid var(--border-color); padding-top:0.75rem;">
+            <i class="fa-solid fa-triangle-exclamation" style="font-size:0.6rem; flex-shrink:0; margin-top:0.05rem;"></i>
+            <span data-i18n="AI predictions are based on historical price patterns and should not be used as sole financial advice. Actual market prices depend on many real-world factors.">AI predictions are based on historical price patterns and should not be used as sole financial advice. Actual market prices depend on many real-world factors.</span>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- 30-DAY HISTORICAL TREND CHART -->
+<div class="chart-card" style="width: 100%; box-sizing: border-box;">
+    <div class="chart-header">
+        <span class="chart-title" data-i18n="30-Day Price & Arrival Trends">30-Day Price & Arrival Trends</span>
+    </div>
+    <div class="chart-body" style="height: 320px; position: relative;">
+        <script id="histLabelsData" type="application/json">{{ hist_labels|safe }}</script>
+        <script id="histPricesData" type="application/json">{{ hist_prices|safe }}</script>
+        <script id="histArrivalsData" type="application/json">{{ hist_arrivals|safe }}</script>
+        <canvas id="commodityHistoryChart"></canvas>
+    </div>
+</div>
+
+<!-- MARKET ARRIVALS TABLE -->
+<div class="table-container" style="display: flex; flex-direction: column;">
+    <div class="table-header-row" style="border: none; padding-bottom: 0.75rem;">
+        <h3 style="font-size: 1.1rem; font-weight: 600; color: var(--text-primary); margin: 0;" data-i18n="Market-wise Arrivals & Prices">Market-wise Arrivals & Prices</h3>
+        
+        <div class="table-filters">
+            <div class="table-search">
+                <i class="fa-solid fa-magnifying-glass table-search-icon"></i>
+                <input type="text" id="marketSearchInput" class="table-search-input" placeholder="Search markets or districts..." data-i18n-placeholder="Search markets or districts...">
+            </div>
+        </div>
+    </div>
+
+    <div class="agri-table-wrapper" style="margin-bottom: 0;">
+        <table class="agri-table" id="marketArrivalsTable">
+            <thead>
+                <tr>
+                    <th data-i18n="APMC Market">APMC Market</th>
+                    <th data-i18n="District">District</th>
+                    <th class="sortable-header" data-i18n="Arrival (MT)">Arrival (MT)</th>
+                    <th class="sortable-header" data-i18n="Min Price">Min Price</th>
+                    <th class="sortable-header" data-i18n="Modal Price">Modal Price</th>
+                    <th class="sortable-header" data-i18n="Max Price">Max Price</th>
+                </tr>
+
+            </thead>
+            <tbody>
+                {% for tx in transactions %}
+                <tr class="market-row">
+                    <td style="font-weight: 600;">
+                        <a href="{% url 'markets' %}?market={{ tx.market|urlencode }}&date={{ selected_date }}&district={{ tx.district|urlencode }}&from_commodity={{ commodity_name|urlencode }}" style="color: var(--primary); text-decoration: none; font-weight: 700; display: inline-block; transition: transform 0.15s ease;" onmouseover="this.style.transform='translateX(2px)'" onmouseout="this.style.transform='none'">
+                            <span data-translate>{{ tx.market }}</span> <i class="fa-solid fa-circle-arrow-right" style="font-size: 0.75rem; margin-left: 0.2rem; opacity: 0.7;"></i>
+                        </a>
+                    </td>
+                    <td data-translate>{{ tx.district }}</td>
+                    <td>{{ tx.arrival_quantity|floatformat:2 }}</td>
+                    <td><span data-price-qtl="{{ tx.min_price|floatformat:0 }}">₹{{ tx.min_price|floatformat:0 }}</span></td>
+                    <td style="font-weight: 600; color: var(--primary);"><span data-price-qtl="{{ tx.modal_price|floatformat:0 }}">₹{{ tx.modal_price|floatformat:0 }}</span></td>
+                    <td><span data-price-qtl="{{ tx.max_price|floatformat:0 }}">₹{{ tx.max_price|floatformat:0 }}</span></td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 3.5rem;">
+                        <i class="fa-regular fa-folder-open" style="font-size: 2.2rem; margin-bottom: 0.5rem; display: block; color: var(--text-muted);"></i>
+                        <span data-i18n="No market arrivals found for this crop on the selected date.">No market arrivals found for this crop on the selected date.</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- CHARTS INITIALIZATION -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 0. Apply gauge marker position from data attribute
+    const gaugeMarker = document.querySelector('.price-gauge-marker[data-pos]');
+    if (gaugeMarker) gaugeMarker.style.left = (parseInt(gaugeMarker.dataset.pos) || 0) + '%';
+
+    // 1. Live Search for Markets Table
+    const searchInput = document.getElementById('marketSearchInput');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            const query = searchInput.value.toLowerCase().trim();
+            const rows = document.querySelectorAll('#marketArrivalsTable tbody .market-row');
+            
+            rows.forEach(row => {
+                const cells = row.getElementsByTagName('td');
+                if (cells.length >= 2) {
+                    const marketText = cells[0].innerText.toLowerCase();
+                    const districtText = cells[1].innerText.toLowerCase();
+                    if (marketText.includes(query) || districtText.includes(query)) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                    }
+                }
+            });
+        });
+    }
+
+    // 2. 30-Day Trend Double Line Chart
+    function renderCommodityHistoryChart() {
+        const canvas = document.getElementById('commodityHistoryChart');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        
+        let labels = [];
+        let prices = [];
+        let arrivals = [];
+        try {
+            const lEl = document.getElementById('histLabelsData');
+            const pEl = document.getElementById('histPricesData');
+            const aEl = document.getElementById('histArrivalsData');
+            if (lEl && pEl && aEl) {
+                labels = JSON.parse(lEl.textContent || '[]');
+                prices = JSON.parse(pEl.textContent || '[]');
+                arrivals = JSON.parse(aEl.textContent || '[]');
+            }
+        } catch(e) {
+            console.error('Error parsing historical commodity data:', e);
+        }
+
+        if (!Array.isArray(labels) || labels.length === 0) {
+            try {
+                labels = JSON.parse('{{ hist_labels|escapejs }}');
+                prices = JSON.parse('{{ hist_prices|escapejs }}');
+                arrivals = JSON.parse('{{ hist_arrivals|escapejs }}');
+            } catch(e) {}
+        }
+        
+        if (!Array.isArray(labels) || labels.length === 0) {
+            const parent = canvas.parentElement;
+            if (parent) {
+                parent.innerHTML = `
+                    <div style="text-align: center; color: var(--text-secondary); padding-top: 6rem;">
+                        <i class="fa-solid fa-chart-line" style="font-size: 2rem; margin-bottom: 0.5rem; display: block;"></i>
+                        No historical trend data available for this commodity.
+                    </div>
+                `;
+            }
+            return;
+        }
+
+        if (window.commodityHistoryChart && typeof window.commodityHistoryChart.destroy === 'function') {
+            window.commodityHistoryChart.destroy();
+        }
+
+        const lang = localStorage.getItem('agriflow_lang') || 'en';
+        const unit = localStorage.getItem('agriflow_unit') || 'qtl';
+        const isDark = document.body.classList.contains('dark-theme');
+        const textMuted = '#64748b';
+        const gridColor = isDark ? '#374151' : '#e5e7eb';
+
+        function fmtDateLabel(lbl) {
+            if (!lbl || typeof lbl !== 'string') return lbl;
+            if (lang === 'gu') {
+                const months = {
+                    'Jan': 'જાન્યુ', 'Feb': 'ફેબ્રુ', 'Mar': 'માર્ચ', 'Apr': 'એપ્રિલ', 'May': 'મે', 'Jun': 'જૂન',
+                    'Jul': 'જુલાઈ', 'Aug': 'ઓગસ્ટ', 'Sep': 'સપ્ટે', 'Oct': 'ઓક્ટો', 'Nov': 'નવે', 'Dec': 'ડિસે'
+                };
+                let res = lbl;
+                for (const [enM, guM] of Object.entries(months)) {
+                    res = res.replace(enM, guM);
+                }
+                return res;
+            }
+            return lbl;
+        }
+
+        const displayLabels = labels.map(fmtDateLabel);
+
+        const priceLabelStr = lang === 'gu' ? 
+            (unit === '20kg' ? 'ભારિત સરેરાશ ભાવ (₹/20 કિગ્રા)' : 'ભારિત સરેરાશ ભાવ (₹/ક્વિ)') : 
+            (unit === '20kg' ? 'Weighted Avg Price (₹/20kg)' : 'Weighted Avg Price (₹/Qtl)');
+
+        const arrivalLabelStr = lang === 'gu' ? 'કુલ આવક (MT)' : 'Total Arrivals (MT)';
+
+        const priceAxisTitleStr = lang === 'gu' ? 
+            (unit === '20kg' ? 'ભાવ (₹/20 કિગ્રા)' : 'ભાવ (₹/ક્વિ)') : 
+            (unit === '20kg' ? 'Price (₹/20kg)' : 'Price (₹/Qtl)');
+
+        const arrivalAxisTitleStr = lang === 'gu' ? 'આવક (મેટ્રિક ટન)' : 'Arrivals (Metric Tons)';
+
+        try {
+            window.commodityHistoryChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: displayLabels,
+                    datasets: [
+                        {
+                            label: priceLabelStr,
+                            data: prices,
+                            borderColor: '#8b5cf6',
+                            borderWidth: 3,
+                            backgroundColor: 'rgba(139, 92, 246, 0.12)',
+                            fill: true,
+                            tension: 0.35,
+                            yAxisID: 'y-price',
+                            pointRadius: labels.length > 15 ? 0 : 3,
+                            pointHoverRadius: 6,
+                            pointBackgroundColor: '#8b5cf6',
+                            pointBorderColor: '#ffffff',
+                            pointBorderWidth: 1.5
+                        },
+                        {
+                            label: arrivalLabelStr,
+                            data: arrivals,
+                            borderColor: '#3b82f6',
+                            borderWidth: 2.5,
+                            backgroundColor: 'rgba(59, 130, 246, 0.12)',
+                            fill: true,
+                            tension: 0.35,
+                            yAxisID: 'y-arrival',
+                            pointRadius: labels.length > 15 ? 0 : 2,
+                            pointHoverRadius: 5,
+                            pointBackgroundColor: '#3b82f6',
+                            pointBorderColor: '#ffffff',
+                            pointBorderWidth: 1.5
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                color: textMuted,
+                                font: { family: 'Inter', size: 11, weight: '500' },
+                                padding: 15
+                            }
+                        },
+                        tooltip: {
+                            padding: 12,
+                            cornerRadius: 8,
+                            titleFont: { family: 'Outfit', weight: 'bold' },
+                            bodyFont: { family: 'Inter' },
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.datasetIndex === 0) {
+                                        const u = localStorage.getItem('agriflow_unit') || 'qtl';
+                                        const curLang = localStorage.getItem('agriflow_lang') || 'en';
+                                        const d = u === '20kg' ? 5 : 1;
+                                        const val = Math.round(context.parsed.y / d);
+                                        const uStr = u === '20kg' ? (curLang === 'gu' ? '/20 કિગ્રા' : '/20kg') : (curLang === 'gu' ? '/ક્વિ' : '/Qtl');
+                                        label += '₹' + val.toLocaleString('en-IN') + uStr;
+                                    } else {
+                                        label += context.parsed.y.toFixed(2) + ' MT';
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: gridColor, borderDash: [5, 5] },
+                            ticks: { color: textMuted, font: { family: 'Inter', size: 10 } }
+                        },
+                        'y-price': {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            grid: { color: gridColor, borderDash: [5, 5] },
+                            ticks: {
+                                color: textMuted,
+                                font: { family: 'Inter', size: 10 },
+                                callback: function(value) {
+                                    const u = localStorage.getItem('agriflow_unit') || 'qtl';
+                                    const d = u === '20kg' ? 5 : 1;
+                                    const val = Math.round(value / d);
+                                    return '₹' + val.toLocaleString('en-IN');
+                                }
+                            },
+                            title: {
+                                display: true,
+                                text: priceAxisTitleStr,
+                                color: '#8b5cf6',
+                                font: { family: 'Outfit', size: 11, weight: 'bold' }
+                            }
+                        },
+                        'y-arrival': {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            grid: { drawOnChartArea: false },
+                            ticks: {
+                                color: textMuted,
+                                font: { family: 'Inter', size: 10 },
+                                callback: function(value) {
+                                    return value + ' MT';
+                                }
+                            },
+                            title: {
+                                display: true,
+                                text: arrivalAxisTitleStr,
+                                color: '#3b82f6',
+                                font: { family: 'Outfit', size: 11, weight: 'bold' }
+                            }
+                        }
+                    }
+                }
+            });
+        } catch (chartErr) {
+            console.error('Error instantiating commodity history chart:', chartErr);
+        }
+    }
+
+    renderCommodityHistoryChart();
+
+    window.addEventListener('languageChanged', renderCommodityHistoryChart);
+    window.addEventListener('weightUnitChanged', renderCommodityHistoryChart);
+
+    if (typeof registerChart === 'function' && window.commodityHistoryChart) {
+        registerChart(window.commodityHistoryChart);
+    }
+
+    // Apply ML confidence bar width from data attribute
+    document.querySelectorAll('.detail-ml-conf-bar').forEach(el => {
+        el.style.width = (el.dataset.confidence || 0) + '%';
+    });
+});
+</script>
+{% endblock %}
